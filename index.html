@@ -301,7 +301,10 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 .toc .cv{flex:none;width:12px;color:var(--ink3);transition:transform .15s;display:inline-block}
 .toc .open>.cv{transform:rotate(90deg)}
 .toc .td .tt,.toc .tm .tt{flex:1;min-width:0}
-.toc .here{color:var(--ink)}.toc .here .tt{text-decoration:underline;text-decoration-color:var(--d-방안);text-underline-offset:4px;text-decoration-thickness:2px}
+/* 지금 길: 밑줄 대신 글자 진하기(나머지는 흐리게) + 지금 세부과제 칸만 옅은 바탕(12/15) */
+.toc .td:not(.here),.toc .tm:not(.here){color:var(--ink3)}.toc .td:not(.here) .tt{font-weight:500}
+.toc .here{color:var(--ink)}.toc .tm.here .tt{font-weight:600}
+.app.B .toc a.on{background:var(--hover);box-shadow:none}
 .toc .td i,.toc .tm i{font-style:normal;font-size:11px;color:var(--ink3)}
 .app.B .toc a{margin-left:26px}
 @media print{
@@ -370,7 +373,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 </div>
 <div id="tip"></div>
 
-<script src="data/src.js?v=202612150732"></script>
-<script src="app.js?v=202612150732"></script>
+<script src="data/src.js?v=202612150748"></script>
+<script src="app.js?v=202612150748"></script>
 </body>
 </html>
