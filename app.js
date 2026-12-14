@@ -601,13 +601,16 @@ async function tryToken(v){ const m=$('#login'), msgEl=m.querySelector('.lg-msg'
     try{localStorage.setItem(TOKEN_KEY,v)}catch(_){} stopScan(); m.style.display='none'; startSync() }
   catch(e){ token=''; msgEl.textContent=e.status===401?'토큰이 맞지 않거나 만료됨':e.status===404?'1mok-data 저장소에 권한 없음 · 저장소 고르기 확인':e.status===403?'권한 부족 · Contents를 Read and write로':'연결 안 됨' } }
 // ═══════════════ 기기 더하기: 연결된 기기에서 QR을 띄우고, 새 기기 연결 창에서 카메라로 비추면 연결(토큰은 인터넷에 안 올라감) ═══════════════
-const QR_PREFIX='1mok:'; let SCAN=null, SCANFACE='environment';
+// QR 안엔 토큰 글자가 아니라 '앱 주소#c=토큰'을 넣음: 기기 기본 카메라로 찍으면 검색창이 아니라 이 앱이 열림(12/15 기본 카메라가 토큰을 구글 검색어로 넘긴 일). #뒤는 서버로 안 가고, 읽자마자 주소창에서 지움
+const pairURL=t=>location.origin+location.pathname+'#c='+encodeURIComponent(t);
+const tokenFromQR=d=>{const m=String(d).match(/#c=([^&\s]+)/); return m?decodeURIComponent(m[1]):null};
+let SCAN=null, SCANFACE='environment';
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[data-src="${src}"]`))return res(); const s=document.createElement('script'); s.src=src; s.dataset.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s)})}
 async function showPairQR(){ if(!token){showLogin(); return}
   try{await loadScript('vendor/qrcode.js')}catch(_){toast('QR 도구를 못 받음'); return}
-  const q=qrcode(0,'M'); q.addData(QR_PREFIX+token); q.make();
+  const q=qrcode(0,'M'); q.addData(pairURL(token)); q.make();
   let m=$('#pair'); if(!m){m=document.createElement('div'); m.id='pair'; document.body.appendChild(m)}
-  m.innerHTML=`<div class="pr"><h2>기기 더하기</h2><div class="qr">${q.createSvgTag({cellSize:6,margin:3,scalable:true})}</div><p>새 기기 연결 창 → QR로 연결</p><button>닫기</button></div>`;
+  m.innerHTML=`<div class="pr"><h2>기기 더하기</h2><div class="qr">${q.createSvgTag({cellSize:6,margin:3,scalable:true})}</div><p>새 기기의 일목요연 → 연결 창 → QR로 연결</p><button>닫기</button></div>`;
   m.style.display='grid'; m.querySelector('button').onclick=()=>{m.style.display='none'; m.innerHTML=''}; $('#tune').classList.remove('open') }
 async function startScan(){ const m=$('#login'), msg=m.querySelector('.lg-msg');
   try{await loadScript('vendor/jsQR.js')}catch(_){msg.textContent='QR 도구를 못 받음'; return}
@@ -617,7 +620,7 @@ async function startScan(){ const m=$('#login'), msg=m.querySelector('.lg-msg');
   const tick=()=>{ if(!SCAN||SCAN.st!==st) return;
     if(v.readyState>=2&&v.videoWidth){ const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)); cv.width=Math.round(v.videoWidth*k); cv.height=Math.round(v.videoHeight*k);
       ctx.drawImage(v,0,0,cv.width,cv.height); const r=jsQR(ctx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
-      if(r&&r.data&&r.data.startsWith(QR_PREFIX)){ stopScan(); m.querySelector('#tok').value=r.data.slice(QR_PREFIX.length); tryToken(r.data.slice(QR_PREFIX.length)); return } }
+      const tk=r&&r.data&&tokenFromQR(r.data); if(tk){ stopScan(); tryToken(tk); return } }
     requestAnimationFrame(tick) }; tick() }
 function stopScan(){ if(SCAN){SCAN.st.getTracks().forEach(t=>t.stop()); SCAN=null} const m=$('#login'); if(m&&m.querySelector('.lg-cam')){m.querySelector('.lg-cam').hidden=true; m.querySelector('#qrBtn').hidden=false} }
 function startSync(){ setSync('받는 중');
@@ -801,5 +804,6 @@ function tipText(key,o){ if(key[0]==='m') return '내가 씀';
 new URLSearchParams(location.search).forEach((v,k)=>{if(k in S&&!['hls','mine','masks','mstat','matLinks','U','D'].includes(k))S[k]=isNaN(+v)?v:+v});
 lastJ=snapJ(S);
 renderAll(); showCur();
-if(token) startSync(); else showLogin();
+const pairTk=tokenFromQR(location.hash); if(pairTk) history.replaceState(null,'',location.pathname+location.search);
+if(pairTk){ showLogin(); tryToken(pairTk) } else if(token) startSync(); else showLogin();
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('./sw.js').catch(()=>{});
