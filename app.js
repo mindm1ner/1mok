@@ -472,6 +472,7 @@ $('#localFonts').onclick=async()=>{
   catch(err){$('#localFonts').textContent='불러오기 막힘'}
 };
 $('#resetAll').onclick=()=>{if(!confirm('칠한 것과 쓴 줄을 모두 지울까요? 다른 기기에서도 지워집니다.'))return; S.hls=[];S.mine=[];S.masks={};S.mstat={};save();renderAll();renderDocMarks()};
+$('#pairBtn').onclick=()=>showPairQR();
 $('#logoutBtn').onclick=()=>{try{localStorage.removeItem(TOKEN_KEY)}catch(_){}; token=''; setSync(''); $('#tune').classList.remove('open'); showLogin()};
 $('#printBtn').onclick=()=>{
   let st=$('#pgsize'); if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
@@ -566,16 +567,44 @@ function showLogin(msg){
   let m=$('#login'); if(!m){m=document.createElement('div');m.id='login';document.body.appendChild(m)}
   m.innerHTML=`<form autocomplete="off"><div class="lg-logo">${$('.bar .logo').innerHTML}</div><h2>깃허브 연결</h2>
     <input id="tok" type="password" placeholder="토큰" spellcheck="false">
+    <button type="button" id="qrBtn" class="qrb">QR로 연결</button>
+    <div class="lg-cam" hidden><video playsinline muted></video><div class="lg-row"><button type="button" id="flipCam">카메라 바꾸기</button><button type="button" id="stopCam">그만</button></div></div>
     <div class="lg-msg">${msg?esc(msg):''}</div>
     <div class="lg-row"><button type="button" id="later">나중에</button><button type="submit" class="pri">연결</button></div>
     <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">토큰 만들기</a></form>`;
   m.style.display='grid';
-  m.querySelector('form').onsubmit=async ev=>{ev.preventDefault(); const v=m.querySelector('#tok').value.trim(); if(!v)return;
-    const msgEl=m.querySelector('.lg-msg'); token=v; msgEl.textContent='확인 중';
-    try{await gh(''); try{localStorage.setItem(TOKEN_KEY,v)}catch(_){} m.style.display='none'; startSync()}
-    catch(e){token=''; msgEl.textContent=e.status===401?'토큰이 맞지 않음':e.status===404||e.status===403?'저장소 권한 없음':'연결 안 됨'}};
-  m.querySelector('#later').onclick=()=>{m.style.display='none'; setSync('연결 안 함')};
+  m.querySelector('form').onsubmit=ev=>{ev.preventDefault(); tryToken(m.querySelector('#tok').value.trim())};
+  m.querySelector('#later').onclick=()=>{stopScan(); m.style.display='none'; setSync('연결 안 함')};
+  m.querySelector('#qrBtn').onclick=()=>startScan();
+  m.querySelector('#flipCam').onclick=()=>{SCANFACE=SCANFACE==='environment'?'user':'environment'; stopScan(); startScan()};
+  m.querySelector('#stopCam').onclick=()=>{stopScan(); m.querySelector('.lg-msg').textContent=''};
 }
+// 토큰 확인: 저장소를 읽어 보고(메타데이터) → state.json 쓰기 권한까지 확인해 무엇이 모자란지 알려 줌
+async function tryToken(v){ const m=$('#login'), msgEl=m.querySelector('.lg-msg'); if(!v) return; token=v; msgEl.textContent='확인 중';
+  try{ const repo=await gh('');
+    if(repo.permissions&&repo.permissions.push===false){ token=''; msgEl.textContent='읽기만 됨 · Contents를 Read and write로'; return }
+    try{localStorage.setItem(TOKEN_KEY,v)}catch(_){} stopScan(); m.style.display='none'; startSync() }
+  catch(e){ token=''; msgEl.textContent=e.status===401?'토큰이 맞지 않거나 만료됨':e.status===404?'1mok-data 저장소에 권한 없음 · 저장소 고르기 확인':e.status===403?'권한 부족 · Contents를 Read and write로':'연결 안 됨' } }
+// ═══════════════ 기기 더하기: 연결된 기기에서 QR을 띄우고, 새 기기 연결 창에서 카메라로 비추면 연결(토큰은 인터넷에 안 올라감) ═══════════════
+const QR_PREFIX='1mok:'; let SCAN=null, SCANFACE='environment';
+function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[data-src="${src}"]`))return res(); const s=document.createElement('script'); s.src=src; s.dataset.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s)})}
+async function showPairQR(){ if(!token){showLogin(); return}
+  try{await loadScript('vendor/qrcode.js')}catch(_){toast('QR 도구를 못 받음'); return}
+  const q=qrcode(0,'M'); q.addData(QR_PREFIX+token); q.make();
+  let m=$('#pair'); if(!m){m=document.createElement('div'); m.id='pair'; document.body.appendChild(m)}
+  m.innerHTML=`<div class="pr"><h2>기기 더하기</h2><div class="qr">${q.createSvgTag({cellSize:6,margin:3,scalable:true})}</div><p>새 기기 연결 창 → QR로 연결</p><button>닫기</button></div>`;
+  m.style.display='grid'; m.querySelector('button').onclick=()=>{m.style.display='none'; m.innerHTML=''}; $('#tune').classList.remove('open') }
+async function startScan(){ const m=$('#login'), msg=m.querySelector('.lg-msg');
+  try{await loadScript('vendor/jsQR.js')}catch(_){msg.textContent='QR 도구를 못 받음'; return}
+  let st; try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:SCANFACE},audio:false})}catch(e){msg.textContent='카메라를 못 씀 · 설정에서 카메라 허용'; return}
+  const box=m.querySelector('.lg-cam'), v=box.querySelector('video'); box.hidden=false; m.querySelector('#qrBtn').hidden=true; v.srcObject=st; try{await v.play()}catch(_){}
+  const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true}); SCAN={st}; msg.textContent='연결된 기기의 QR 비추기';
+  const tick=()=>{ if(!SCAN||SCAN.st!==st) return;
+    if(v.readyState>=2&&v.videoWidth){ const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)); cv.width=Math.round(v.videoWidth*k); cv.height=Math.round(v.videoHeight*k);
+      ctx.drawImage(v,0,0,cv.width,cv.height); const r=jsQR(ctx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
+      if(r&&r.data&&r.data.startsWith(QR_PREFIX)){ stopScan(); m.querySelector('#tok').value=r.data.slice(QR_PREFIX.length); tryToken(r.data.slice(QR_PREFIX.length)); return } }
+    requestAnimationFrame(tick) }; tick() }
+function stopScan(){ if(SCAN){SCAN.st.getTracks().forEach(t=>t.stop()); SCAN=null} const m=$('#login'); if(m&&m.querySelector('.lg-cam')){m.querySelector('.lg-cam').hidden=true; m.querySelector('#qrBtn').hidden=false} }
 function startSync(){ setSync('받는 중');
   queue(async()=>{await pull(); if(!remoteSha&&(S.hls.length||S.mine.length)) await push()});
   loadMatIndex().then(()=>{renderTabs(); if(TABS.cur!=='src') openDoc(TABS.cur)}).catch(()=>{}) }

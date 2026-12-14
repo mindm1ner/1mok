@@ -262,6 +262,13 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid #E6E3DC;border
 #login .lg-row button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);font-size:15px}
 #login .lg-row .pri{background:#2A2A2D;color:#fff;border-color:#2A2A2D}
 #login a{font-size:13px;color:var(--ink3)}
+#login .qrb{height:44px;border-radius:10px;border:1px solid var(--line);font-size:15px;background:#F7F6F2}
+#login .lg-cam video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#000;margin-bottom:8px}
+#login .lg-cam[hidden],#login .qrb[hidden]{display:none}
+#pair{position:fixed;inset:0;z-index:210;display:none;place-items:center;background:rgba(242,241,237,.97)}
+#pair .pr{width:min(380px,92vw);background:#fff;border-radius:16px;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,.1);text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+#pair h2{margin:0;font-size:18px}#pair .qr{width:280px;max-width:100%}#pair .qr svg{display:block;width:100%;height:auto}
+#pair p{margin:0;font-size:13px;color:var(--ink2)}#pair button{height:44px;width:100%;border-radius:10px;border:1px solid var(--line);font-size:15px}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:150;background:#2A2A2D;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 /* 목차: 방향 → 실천과제 → 세부과제, 찾기 */
@@ -274,7 +281,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid #E6E3DC;border
 @media print{
   @page{size:A4 portrait;margin:0}
   body{background:#fff;overflow:visible}
-  .bar,.toc,.src,#srcwrap,#login,#toast,.panel,#tip,.add,.xx,.pin,#pinbar,.sortbtn,.grip,#memotools,#memobar,#selpal{display:none!important}
+  .bar,.toc,.src,#srcwrap,#login,#pair,#toast,.panel,#tip,.add,.xx,.pin,#pinbar,.sortbtn,.grip,#memotools,#memobar,#selpal{display:none!important}
   body.memo:not(.memoset) .mk{color:transparent!important;background:none!important;border-bottom:1px solid #000;border-radius:0}
   body.memoset .mk{background:#FFF1A8!important;box-shadow:none}
   .en.at::after{display:none}
@@ -316,6 +323,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid #E6E3DC;border
   <div class="row"><span></span><button class="sm" id="localFonts">컴퓨터 글꼴 불러오기</button></div>
   <hr>
   <div class="row"><span></span><button class="sm" id="resetAll">칠한 것 모두 지우기</button></div>
+  <div class="row"><span></span><button class="sm" id="pairBtn">기기 더하기 (QR)</button></div>
   <div class="row"><span></span><button class="sm" id="logoutBtn">깃허브 연결 해제</button></div>
 </div>
 
@@ -335,7 +343,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid #E6E3DC;border
 </div>
 <div id="tip"></div>
 
-<script src="data/src.js?v=202612150044"></script>
-<script src="app.js?v=202612150044"></script>
+<script src="data/src.js?v=202612150715"></script>
+<script src="app.js?v=202612150715"></script>
 </body>
 </html>
