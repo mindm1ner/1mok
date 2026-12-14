@@ -549,7 +549,7 @@ let remoteSha=null, syncT=0, chain=Promise.resolve(), dirty=false;
 function setSync(t){const el=$('#sync'); if(el)el.textContent=t}
 function syncDirty(){ if(!token||!lastJ) return; dirty=true; setSync('저장 중'); clearTimeout(syncT); syncT=setTimeout(()=>queue(push),2000)}
 const queue=f=>chain=chain.then(f).catch(e=>{console.warn(e); setSync(e.status===401?'토큰 확인':'연결 안 됨')});
-async function pull(){ if(!token) return; const f=await ghFile('state.json'); if(!f){remoteSha=null; return}
+async function pull(){ if(!token) return; const f=await ghFile('state.json'); if(!f){remoteSha=null; if(!dirty) setSync('저장됨'); return}
   if(f.sha===remoteSha){ if(!dirty) setSync('저장됨'); return }
   stamp(); const R=JSON.parse(f.text||'{}'); Object.assign(S,merge(S,R)); remoteSha=f.sha; lastJ=snapJ(S);
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){} refreshAll(); if(!dirty) setSync('저장됨')}
