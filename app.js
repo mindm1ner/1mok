@@ -7,7 +7,7 @@ const FONTS=[['Apple SD 산돌고딕 Neo',"'Apple SD Gothic Neo',sans-serif"],['
 const KEY='ilmok-v1';
 const S=Object.assign({task:SRC.tasks[0].code,pen:'방안',hls:[],mine:[],seq:1,view:'list',
   matLinks:{},U:{},D:{},pendImg:[],
-  layout:'B',paperMode:'page',mark:'fill',sug:'on',memo:false,memoSet:true,masks:{},maskRoles:{},mstat:{},font:FONTS[0][1],fontV:0,h1size:13.5,h3size:11,h1font:'',h3font:'',size:10.5,lh:1.65,ind:1.6,margin:18,num:'1.'},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
+  theme:'auto',layout:'B',paperMode:'page',mark:'fill',sug:'on',memo:false,memoSet:true,masks:{},maskRoles:{},mstat:{},font:FONTS[0][1],fontV:0,h1size:13.5,h3size:11,h1font:'',h3font:'',size:10.5,lh:1.65,ind:1.6,margin:18,num:'1.'},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
 if(S.fontV<2){S.font=FONTS[0][1];S.fontV=2} // 12/14 기본 글꼴 = Apple SD 산돌고딕 Neo
 function save(){stamp(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}; syncDirty()}
 const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -39,7 +39,7 @@ const isExt=h=>!!h.ext;
 
 // ── 위 막대 ──
 function renderPens(){
-  $('#pens').innerHTML=ROLES.map((r,i)=>`<button class="pen ${S.pen===r?'on':''}" data-r="${r}" style="--pc:var(--c-${r})"><span class="dot"></span>${FULL[r]}<kbd>Alt ${i+1}</kbd></button>`).join('')+
+  $('#pens').innerHTML=ROLES.map((r,i)=>`<button class="pen ${S.pen===r?'on':''}" data-r="${r}" style="--pc:var(--c-${r});--pd:var(--d-${r})"><span class="dot"></span>${FULL[r]}<kbd>Alt ${i+1}</kbd></button>`).join('')+
    `<button class="pen ${S.pen==='지우개'?'on':''}" data-r="지우개"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M8 20h12M5 15l9-9 5 5-9 9H8z"/></svg>지우개<kbd>Alt 0</kbd></button>`;
   document.body.style.setProperty('--pc-now',S.pen==='지우개'?'#C7C7CC':`var(--c-${S.pen})`);
 }
@@ -52,16 +52,28 @@ addEventListener('keydown',e=>{
 
 // ── 목차 ──
 let TOCQ='';
+const TOCOPEN=(()=>{try{return new Set(JSON.parse(localStorage.getItem('ilmok-toc'))||[])}catch(_){return new Set()}})();
+const saveToc=()=>{try{localStorage.setItem('ilmok-toc',JSON.stringify([...TOCOPEN]))}catch(_){}};
 function renderToc(){
   const q=TOCQ.trim(), cnt={}; allX().forEach(x=>{const c=(groupOfX(x)||'').split('.')[0]; cnt[c]=(cnt[c]||0)+1});
-  $('#toc').innerHTML=`<input class="tq" placeholder="찾기" value="${esc(q)}">`+SRC.tree.map(d=>{
-    const mids=d.mids.map(m=>{const as=m.tasks.map(c=>{const t=SRC.tasks.find(x=>x.code===c); if(q&&!(t.code+' '+t.title).includes(q))return '';
-      return `<a data-c="${c}" class="${c===S.task?'on':''}" title="${esc(t.title)}"><b>${c}</b><span>${esc(t.title)}</span>${cnt[c]?`<i>${cnt[c]}</i>`:''}</a>`}).join('');
-      return as?`<div class="tm">${m.code} ${esc(m.name)}</div>${as}`:''}).join('');
-    return mids?`<div class="td">${d.no} ${esc(d.name)}</div>${mids}`:''}).join('');
+  const sum=cs=>cs.reduce((a,c)=>a+(cnt[c]||0),0), cv='<span class="cv">›</span>';
+  const link=c=>{const t=SRC.tasks.find(x=>x.code===c); return `<a data-c="${c}" class="${c===S.task?'on':''}" title="${esc(t.title)}"><b>${c}</b><span>${esc(t.title)}</span>${cnt[c]?`<i>${cnt[c]}</i>`:''}</a>`};
+  let h=`<input class="tq" placeholder="찾기" value="${esc(q)}">`;
+  if(q){ // 찾을 때는 맞는 것만 다 펼쳐서
+    for(const d of SRC.tree) for(const m of d.mids) for(const c of m.tasks){const t=SRC.tasks.find(x=>x.code===c); if((t.code+' '+t.title).includes(q)) h+=link(c)}
+  } else for(const d of SRC.tree){
+    const dc=d.mids.flatMap(m=>m.tasks), here=dc.includes(S.task), od=TOCOPEN.has('d'+d.no);
+    h+=`<button class="td ${od?'open':''} ${here?'here':''}" data-d="${d.no}">${cv}<span class="tt">${d.no} ${esc(d.name)}</span>${sum(dc)?`<i>${sum(dc)}</i>`:''}</button>`;
+    if(od) for(const m of d.mids){ const hm=m.tasks.includes(S.task), om=TOCOPEN.has('m'+m.code);
+      h+=`<button class="tm ${om?'open':''} ${hm?'here':''}" data-m="${m.code}">${cv}<span class="tt">${m.code} ${esc(m.name)}</span>${sum(m.tasks)?`<i>${sum(m.tasks)}</i>`:''}</button>`;
+      if(om) h+=m.tasks.map(link).join('') } }
+  $('#toc').innerHTML=h;
   const inp=$('#toc .tq'); inp.oninput=()=>{TOCQ=inp.value; renderToc(); const n=$('#toc .tq'); n.focus(); n.setSelectionRange(n.value.length,n.value.length)};
 }
-$('#toc').onclick=e=>{const a=e.target.closest('a');if(!a)return;S.task=a.dataset.c;S.at=null;save();$('#toc').classList.remove('open');renderAll();$('#src').scrollTop=0;$('#matpop')?.remove()};
+$('#toc').onclick=e=>{
+  const d=e.target.closest('[data-d]'), m=e.target.closest('[data-m]');
+  if(d||m){const k=d?'d'+d.dataset.d:'m'+m.dataset.m; TOCOPEN.has(k)?TOCOPEN.delete(k):TOCOPEN.add(k); saveToc(); renderToc(); return}
+  const a=e.target.closest('a');if(!a)return;S.task=a.dataset.c;S.at=null;save();$('#toc').classList.remove('open');renderAll();$('#src').scrollTop=0;$('#matpop')?.remove()};
 $('#tocBtn').onclick=()=>$('#toc').classList.toggle('open');
 
 // ── 원문 ──
@@ -478,7 +490,10 @@ $('#printBtn').onclick=()=>{
   let st=$('#pgsize'); if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
   st.textContent=`@media print{@page{size:A4 ${S.view==='card'?'landscape':'portrait'};margin:${S.margin}mm}}`; print();
 };
+const darkMQ=matchMedia('(prefers-color-scheme: dark)'); darkMQ.addEventListener?.('change',()=>applyUI());
 function applyUI(){
+  const dark=S.theme==='dark'||(S.theme!=='light'&&darkMQ.matches); document.documentElement.dataset.theme=dark?'dark':'light';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#22211E':'#F7F6F2');
   const app=$('#app'); app.className='app '+S.layout; document.body.classList.toggle('B-on',S.layout==='B');
   document.body.classList.toggle('fill',S.mark==='fill');document.body.classList.toggle('half',S.mark==='half');
   document.body.classList.toggle('page',S.paperMode==='page');document.body.classList.toggle('flow',S.paperMode==='flow');
@@ -694,7 +709,7 @@ async function drawPage(d){
 function freePage(d){ if(d.dataset.on!=='1') return; d.dataset.on='0'; d.querySelectorAll('canvas,.textLayer,.mlayer').forEach(x=>x.remove()) }
 function drawMarks(d){ const ml=d.querySelector('.mlayer'); if(!ml) return; const n=+d.dataset.p;
   ml.innerHTML=S.hls.filter(h=>h.ext&&h.ext.m===DOC.id&&(h.ext.kind==='pdf'||h.ext.kind==='img')).flatMap(h=>(h.ext.rects||[]).filter(r=>r[0]===n).map(r=>
-    `<div class="pm ${h.ext.kind==='img'?'img':''}" data-hl="${h.id}" style="left:${r[1]*100}%;top:${r[2]*100}%;width:${r[3]*100}%;height:${r[4]*100}%;--hc:var(--c-${h.role});--hd:var(--d-${h.role})"></div>`)).join('') }
+    `<div class="pm ${h.ext.kind==='img'?'img':''}" data-hl="${h.id}" style="left:${r[1]*100}%;top:${r[2]*100}%;width:${r[3]*100}%;height:${r[4]*100}%;--hc:var(--p-${h.role});--hd:var(--d-${h.role})"></div>`)).join('') }
 function renderDocMarks(){ if(!DOC.id) return;
   if(DOC.mode==='pdf') document.querySelectorAll('#dvb .pg[data-on="1"]').forEach(drawMarks);
   else if(DOC.lines) document.querySelectorAll('#dvb .dl').forEach(l=>{l.querySelector('.seg-wrap').innerHTML=segsTxt(+l.dataset.i)}) }
