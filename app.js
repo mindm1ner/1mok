@@ -73,7 +73,7 @@ function renderToc(){
 $('#toc').onclick=e=>{
   const d=e.target.closest('[data-d]'), m=e.target.closest('[data-m]');
   if(d||m){const k=d?'d'+d.dataset.d:'m'+m.dataset.m; TOCOPEN.has(k)?TOCOPEN.delete(k):TOCOPEN.add(k); saveToc(); renderToc(); return}
-  const a=e.target.closest('a');if(!a)return;S.task=a.dataset.c;S.at=null;save();$('#toc').classList.remove('open');renderAll();$('#src').scrollTop=0;$('#matpop')?.remove()};
+  const a=e.target.closest('a');if(!a)return;S.task=a.dataset.c;S.at=null;SRCWIN=null;save();$('#toc').classList.remove('open');renderAll();$('#src').scrollTop=0;$('#matpop')?.remove()};
 $('#tocBtn').onclick=()=>$('#toc').classList.toggle('open');
 
 // ── 원문 ──
@@ -86,8 +86,31 @@ function segs(id){
   return out;
 }
 const ln=(id,cls,pre='',post='')=>{const n=NODE[id];return `<div class="ln ${cls}" data-node="${id}" data-sug="${SUG[n.kind]}" style="--sugc:var(--d-${SUG[n.kind]})"><span class="gut"></span><span class="tx">${pre}${n.kind==='term'?`<span class="tl">${esc(n.term)}</span>`:''}<span class="seg-wrap">${segs(id)}</span>${post}</span></div>`};
+// 주요업무 원문은 세부과제를 이어 붙인 한 줄기: 끝까지 내리면 다음, 위로 올리면 이전 세부과제가 붙고,
+// 화면 위쪽을 지나는 세부과제로 정리판·목차·자료 탭이 따라 바뀜(12/15)
+let SRCWIN=null, srcRAF=0;
+const taskIdx=c=>SRC.tasks.findIndex(t=>t.code===c);
+const secWrap=t=>`<section class="sec" data-t="${t.code}">${secHTML(t)}</section>`;
 function renderSrc(){
-  const t=task(); let h=ln(t.code,'ttl',`<span class="no">${t.code}</span>`)+`<div class="meta"><span>p.${t.page}</span>${t.pledge.length?`<span class="chip">공약 ${t.pledge.join(', ')}</span>`:''}${t.dept.length?`<span class="chip">${esc(t.dept[0])}${t.dept.length>1?` 외 ${t.dept.length-1}`:''}</span>`:''}</div>`;
+  if(!SRCWIN||!SRCWIN.includes(S.task)) SRCWIN=[S.task];
+  const el=$('#src'), st=el.scrollTop;
+  el.innerHTML=SRCWIN.map(c=>secWrap(SRC.tasks[taskIdx(c)])).join('')+(taskIdx(SRCWIN.at(-1))===SRC.tasks.length-1?'<div class="srcend">끝</div>':'');
+  el.scrollTop=st;
+}
+function onSrcScroll(){
+  const el=$('#src'); if(el.hidden||!SRCWIN) return;
+  if(el.scrollTop+el.clientHeight>el.scrollHeight-600){ const i=taskIdx(SRCWIN.at(-1));
+    if(i<SRC.tasks.length-1){ const t=SRC.tasks[i+1]; SRCWIN.push(t.code); el.insertAdjacentHTML('beforeend',secWrap(t)); if(i+1===SRC.tasks.length-1) el.insertAdjacentHTML('beforeend','<div class="srcend">끝</div>') } }
+  if(el.scrollTop<200){ const i=taskIdx(SRCWIN[0]);
+    if(i>0){ const t=SRC.tasks[i-1], h0=el.scrollHeight; SRCWIN.unshift(t.code); el.insertAdjacentHTML('afterbegin',secWrap(t)); el.scrollTop+=el.scrollHeight-h0 } }
+  const line=el.getBoundingClientRect().top+80; let cur=null;
+  for(const sec of el.querySelectorAll('.sec')){ if(sec.getBoundingClientRect().top<=line) cur=sec.dataset.t; else break }
+  if(cur&&cur!==S.task){ S.task=cur; S.at=null; try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
+    renderPaper(); renderToc(); renderTabs(); $('#matpop')?.remove() }
+}
+$('#src').addEventListener('scroll',()=>{ if(!srcRAF) srcRAF=requestAnimationFrame(()=>{srcRAF=0; onSrcScroll()}) });
+function secHTML(t){
+  let h=ln(t.code,'ttl',`<span class="no">${t.code}</span>`)+`<div class="meta"><span>p.${t.page}</span>${t.pledge.length?`<span class="chip">공약 ${t.pledge.join(', ')}</span>`:''}${t.dept.length?`<span class="chip">${esc(t.dept[0])}${t.dept.length>1?` 외 ${t.dept.length-1}`:''}</span>`:''}</div>`;
   h+=`<h2>목표</h2>`+t.aim.map(a=>ln(a.id,'aim')).join('');
   t.terms.filter(m=>m.at===t.code).forEach(m=>h+=ln(m._id,'term'));
   for(const b of t.biz){
@@ -95,7 +118,7 @@ function renderSrc(){
     for(const it of b.items){ h+=ln(it.id,'item'); it.sub.forEach(s=>h+=ln(s.id,'sub')); }
     t.terms.filter(m=>m.at===b.id).forEach(m=>h+=ln(m._id,'term'));
   }
-  $('#src').innerHTML=h;
+  return h;
 }
 // 칠하기: 겹치는 기존 칠은 잘라 내고 새로 칠함
 function paint(node,start,end,role){
@@ -222,7 +245,9 @@ function clampToSrc(sel,e){
   return out;
 }
 $('#src').addEventListener('dragstart',e=>e.preventDefault()); // 선택한 글자를 끌어 옮기는 기본 동작 막기
-function done(h){save();renderSrc();renderPaper();renderDocMarks();if(h)flashEntry(h.id)}
+function done(h){ // 다른 세부과제(이어 붙은 칸)에서 칠했으면 정리판도 그 세부과제로
+  if(h){const tk=N(h.node).task; if(tk&&tk!==S.task){S.task=tk; S.at=null; renderToc(); renderTabs()}}
+  save();renderSrc();renderPaper();renderDocMarks();if(h)flashEntry(h.id)}
 function flashEntry(id){const k=String(id)[0]==='h'||String(id)[0]==='m'?String(id):'h'+id; const el=document.querySelector(`.en[data-id="${k}"]`)||document.querySelector(`#paper [data-hid="${k}"]`);if(!el)return;el.scrollIntoView({block:'nearest',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 
 // ── 정리판: 줄 순서 = 내가 둔 순서(pos). '역할 순서로 정리' 단추를 누를 때만 정렬 ──
