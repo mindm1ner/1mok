@@ -58,7 +58,10 @@ function renderToc(){
   const q=TOCQ.trim(), cnt={}; allX().forEach(x=>{const c=(groupOfX(x)||'').split('.')[0]; cnt[c]=(cnt[c]||0)+1});
   const sum=cs=>cs.reduce((a,c)=>a+(cnt[c]||0),0), cv='<span class="cv">›</span>';
   const link=c=>{const t=SRC.tasks.find(x=>x.code===c); return `<a data-c="${c}" class="${c===S.task?'on':''}" title="${esc(t.title)}"><b>${c}</b><span>${esc(t.title)}</span>${cnt[c]?`<i>${cnt[c]}</i>`:''}</a>`};
-  let h=`<input class="tq" placeholder="찾기" value="${esc(q)}">`;
+  let box=$('#toc .tl');
+  if(!box){ $('#toc').innerHTML='<input class="tq" placeholder="찾기"><div class="tl"></div>'; box=$('#toc .tl');
+    const inp=$('#toc .tq'); inp.value=TOCQ; inp.oninput=()=>{TOCQ=inp.value; renderToc()} } // 입력칸은 그대로 두고 목록만 다시 그림(한글 조합 안 깨지게)
+  let h='';
   if(q){ // 찾을 때는 맞는 것만 다 펼쳐서
     for(const d of SRC.tree) for(const m of d.mids) for(const c of m.tasks){const t=SRC.tasks.find(x=>x.code===c); if((t.code+' '+t.title).includes(q)) h+=link(c)}
   } else for(const d of SRC.tree){
@@ -67,8 +70,7 @@ function renderToc(){
     if(od) for(const m of d.mids){ const hm=m.tasks.includes(S.task), om=TOCOPEN.has('m'+m.code);
       h+=`<button class="tm ${om?'open':''} ${hm?'here':''}" data-m="${m.code}">${cv}<span class="tt">${m.code} ${esc(m.name)}</span>${sum(m.tasks)?`<i>${sum(m.tasks)}</i>`:''}</button>`;
       if(om) h+=m.tasks.map(link).join('') } }
-  $('#toc').innerHTML=h;
-  const inp=$('#toc .tq'); inp.oninput=()=>{TOCQ=inp.value; renderToc(); const n=$('#toc .tq'); n.focus(); n.setSelectionRange(n.value.length,n.value.length)};
+  box.innerHTML=h;
 }
 $('#toc').onclick=e=>{
   const d=e.target.closest('[data-d]'), m=e.target.closest('[data-m]');
@@ -676,12 +678,14 @@ $('#tabs').addEventListener('click',e=>{
 function renderMatPop(q=''){ const p=$('#matpop'); if(!p) return; const t=task();
   if(!MAT){ p.innerHTML=`<div class="mp-empty">${token?'자료 목록 받는 중':'깃허브 연결 필요'}</div>`;
     if(token) loadMatIndex().then(()=>{renderTabs();renderMatPop(q)}).catch(()=>{p.innerHTML='<div class="mp-empty">연결 안 됨</div>'}); return }
-  const list=taskMats(t), ids=new Set(list.map(x=>x.m.id)), found=q?MAT.items.filter(m=>m.name.includes(q)&&!ids.has(m.id)).slice(0,12):[];
-  p.innerHTML=`<div class="mp-h">${t.code} 관련 자료 ${list.length}</div>`+
-    list.map(({m})=>`<div class="mp-r"><button class="mp-open" data-o="${m.id}">${esc(m.name)}</button>${m.type==='hwp'?'<span class="mp-t">한글</span>':''}<button class="mp-rm" data-rm="${m.id}">빼기</button></div>`).join('')+
-    `<input class="mp-q" placeholder="자료 찾기" value="${esc(q)}">`+
-    found.map(m=>`<div class="mp-r"><button class="mp-open" data-o="${m.id}">${esc(m.name)}</button><button class="mp-add" data-add="${m.id}">넣기</button></div>`).join('');
-  const inp=p.querySelector('.mp-q'); inp.oninput=()=>{const v=inp.value; renderMatPop(v); const n=$('#matpop .mp-q'); n.focus(); n.setSelectionRange(v.length,v.length)};
+  const list=taskMats(t), ids=new Set(list.map(x=>x.m.id));
+  let inp=p.querySelector('.mp-q');
+  if(!inp){ p.innerHTML='<div class="mp-list"></div><input class="mp-q" placeholder="자료 찾기"><div class="mp-found"></div>'; inp=p.querySelector('.mp-q'); inp.value=q;
+    inp.oninput=()=>renderMatPop(inp.value) } // 입력칸은 그대로 두고 목록만 다시 그림(한글 조합 안 깨지게)
+  q=inp.value.trim(); const found=q?MAT.items.filter(m=>m.name.includes(q)&&!ids.has(m.id)).slice(0,12):[];
+  p.querySelector('.mp-list').innerHTML=`<div class="mp-h">${t.code} 관련 자료 ${list.length}</div>`+
+    list.map(({m})=>`<div class="mp-r"><button class="mp-open" data-o="${m.id}">${esc(m.name)}</button>${m.type==='hwp'?'<span class="mp-t">한글</span>':''}<button class="mp-rm" data-rm="${m.id}">빼기</button></div>`).join('');
+  p.querySelector('.mp-found').innerHTML=found.map(m=>`<div class="mp-r"><button class="mp-open" data-o="${m.id}">${esc(m.name)}</button><button class="mp-add" data-add="${m.id}">넣기</button></div>`).join('');
 }
 $('#srcwrap').addEventListener('click',e=>{ const p=e.target.closest('#matpop'); if(!p) return; const t=task();
   const L=S.matLinks[t.code]||(S.matLinks[t.code]={add:[],rm:[]}), q=p.querySelector('.mp-q')?.value||'';
