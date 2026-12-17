@@ -120,6 +120,10 @@ body.flow .paper{max-width:760px;padding:28px 34px;border-radius:6px;box-shadow:
 .paper .sub1{font-family:var(--ui);font-size:.78em;color:var(--ink3);margin-bottom:1.1em}
 .paper h3{font-size:var(--h3-size);font-family:var(--h3-font);margin:1.1em 0 .3em;line-height:1.45}
 .grp{position:relative}
+/* 이어 보기(12/17): 세부과제마다 종이 한 장. 칠한 것 없는 세부과제는 짧은 종이 */
+#paper>.paper+.paper{margin-top:28px}
+body.page .paper.void,body.page.cardv .paper.void{min-height:0;background-image:none}
+.paper.void .empty{padding:.4em 0 0}
 .en{position:relative;display:flex;align-items:baseline;padding-left:calc(var(--lv,0) * var(--ind));border-radius:3px}
 .en .tag{flex:none;margin-right:.75em;position:relative;top:-.05em;font-family:inherit;font-size:.68em;font-weight:700;color:var(--rd);background:var(--rc);border-radius:4px;padding:0 .45em;line-height:1.7;cursor:pointer;letter-spacing:.02em}
 .en .et{flex:1;outline:none;min-width:1em} /* 가운뎃점 없이: 이름표 + 한 칸 띄우고 글, 줄 넘김은 글 시작에 맞춤 */
@@ -309,6 +313,59 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 .app.B .toc a.on{background:var(--hover);box-shadow:none}
 .toc .td i,.toc .tm i{font-style:normal;font-size:11px;color:var(--ink3)}
 .app.B .toc a{margin-left:26px}
+#printout{display:none}
+/* 되돌리기 단추 */
+.tool.ic{padding:0 7px}.tool:disabled{opacity:.3;cursor:default;background:none}
+/* 인쇄 판 */
+#printp .pr-pick{max-height:300px;overflow:auto;margin:0 0 10px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12.5px}
+#printp .pr-d{font-weight:700;color:var(--ink);margin:8px 2px 2px}
+#printp label{display:flex;align-items:baseline;gap:6px;padding:3px 2px;color:var(--ink2);cursor:pointer}
+#printp label b{font-weight:600;color:var(--ink);font-size:11.5px;flex:none}
+#printp label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#printp label i{font-style:normal;font-size:11px;color:var(--ink3)}
+#printp .sm.pri{background:#2A2A2D;color:#fff;border-color:#2A2A2D;padding:0 16px}
+#printp .sm:disabled{opacity:.4}
+/* 장면 탭: 학교 장면 카드 추천 */
+#scenev{flex:1;min-height:0;display:flex;flex-direction:column}
+#scenev[hidden]{display:none}
+.sv-bar{flex:none;padding:8px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.sv-q{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.sv-chips{display:flex;flex-wrap:wrap;gap:4px}
+.sv-chips button{height:28px;padding:0 9px;border-radius:14px;font-size:12px;color:var(--ink2);border:1px solid var(--line);display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.sv-chips button.on{background:var(--ink);color:var(--srcbg);border-color:var(--ink)}
+.sv-chips svg.i,.sc-star svg.i{width:13px;height:13px;fill:currentColor;stroke-width:1.2}
+.sv-list{flex:1;min-height:0;overflow:auto;padding:4px 10px 80px;-webkit-overflow-scrolling:touch}
+.sc{border-bottom:1px solid var(--line)}
+.sc-h{display:flex;align-items:baseline;gap:8px;padding:10px 4px;cursor:pointer;line-height:1.5}
+.sc-h b{flex:1;min-width:0;font-weight:600;font-size:14px}
+.sc-st{flex:none;font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:8px;padding:0 6px;white-space:nowrap}
+.sc-star{flex:none;color:var(--d-정의)}
+.sc-add{flex:none;height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--line);font-size:12px;color:var(--ink2);background:var(--card);align-self:center}
+.sc.in .sc-add{background:var(--c-교실);color:var(--d-교실);border-color:transparent;font-weight:600}
+.sc-b{padding:0 4px 12px;font-size:13.5px;line-height:1.7}
+.sc-b ol{margin:0 0 6px;padding-left:1.4em}
+.sc-b p{margin:2px 0}
+.sc-b p i{font-style:normal;color:var(--ink3);font-size:12px;margin-right:6px}
+.sc-qq{color:var(--ink2)}
+.sc-nm span{display:inline-block;font-size:12px;border-radius:6px;background:var(--soft);padding:0 6px;margin:2px 4px 2px 0}
+.sc-b blockquote{margin:6px 0 2px;padding:4px 10px;border-left:2px solid var(--line);color:var(--ink2);font-size:12.5px}
+.sc-src{font-size:11.5px;color:var(--ink3)}
+.sc.flash{animation:flash 1.1s ease}
+/* 정리판의 참고 카드(장면): 접으면 한 줄 클립, 펼치면 클립이 그대로 상자로 커짐 */
+.refc{display:inline-block;max-width:100%;vertical-align:top;border:1px solid var(--bd);border-radius:5px;background:var(--soft);font-size:.84em;color:var(--ink2);line-height:1.6;text-indent:0;overflow:hidden} /* 본문보다 작게: 붙여 둔 참고라는 느낌 */
+.refc .rc-h{display:flex;align-items:baseline;gap:.45em;padding:.05em .6em;cursor:pointer}
+.refc svg.i{width:.95em;height:.95em;align-self:center;color:var(--ink3)}
+.refc .rc-st{font-family:var(--ui);font-size:.86em;color:var(--ink3);white-space:nowrap}
+.refc .rc-cv{color:var(--ink3);transition:transform .15s;display:inline-block}
+.refc.open{display:block}
+.refc.open .rc-cv{transform:rotate(90deg)}
+.refc:hover{border-color:var(--ink3)}
+.refc .rc-b{display:block;border-top:1px solid var(--bd);background:var(--card);padding:.55em .8em .45em;font-family:var(--ui);line-height:1.65;color:var(--ink)}
+.refc .rc-b ol{padding-left:1.3em}
+.en.scn,.card td div.scn{margin:var(--scgap,.3em) 0} /* 카드끼리 위아래 간격 = 스타일 '참고 카드 간격'(맞닿은 간격은 겹쳐서 한 번만) */
+.refc .rc-b{font-size:1em} /* 장면 탭 카드의 고정 px 크기를 끊고 머리 줄과 같은 크기로 */
+.refc .rc-b blockquote{font-size:.93em}.refc .rc-b .sc-nm span{font-size:.9em}.refc .rc-b p i{font-size:.9em}.refc .rc-b .sc-src{font-size:.86em}
+.refc .rc-b .sc-src{margin-top:4px}
 @media print{
   @page{size:A4 portrait;margin:0}
   body{background:#fff;overflow:visible}
@@ -316,8 +373,14 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
   body.memo:not(.memoset) .mk{color:transparent!important;background:none!important;border-bottom:1px solid #000;border-radius:0}
   body.memoset .mk{background:#FFF1A8!important;box-shadow:none}
   .en.at::after{display:none}
+  .refc .rc-b,.refc .rc-cv{display:none!important}
+  .refc{display:inline-block!important}
+  .refc{background:none!important}
   .en.pinned{outline:none}
-  .app{display:block;height:auto}
+  .app{display:none!important}
+  #printout{display:block}
+  #printout.brk>.paper+.paper{break-before:page}
+  #printout:not(.brk)>.paper+.paper{margin-top:8mm!important}
   .desk{overflow:visible;padding:0}
   .paper{zoom:1!important;box-shadow:none!important;background-image:none!important;width:auto!important;max-width:none!important;min-height:0!important;padding:0!important;border-radius:0}
   .en:focus-within{background:none}
@@ -333,6 +396,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
   <span id="sync"></span>
   <div class="pens" id="pens"></div>
   <div class="seg" id="viewSeg"><button data-v="list" class="on">정리판</button><button data-v="card">카드</button></div>
+  <button class="tool ic" id="undoBtn" title="되돌리기 Ctrl+Z" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="tool ic" id="redoBtn" title="다시 하기 Ctrl+Shift+Z" disabled><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
   <button class="tool" id="memoBtn"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h6"/></svg>암기</button>
   <button class="tool" id="styleBtn"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg>스타일</button>
   <button class="tool" id="tuneBtn"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>조절판</button>
@@ -340,8 +404,8 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 </div>
 <div class="app A" id="app">
   <nav class="toc" id="toc"></nav>
-  <div id="srcwrap"><div id="tabs"></div><section class="src" id="src"></section><section id="docv" hidden></section></div>
-  <section class="desk" id="desk"><div id="memotools"></div><div class="paper" id="paper"></div></section>
+  <div id="srcwrap"><div id="tabs"></div><section class="src" id="src"></section><section id="docv" hidden></section><section id="scenev" hidden></section></div>
+  <section class="desk" id="desk"><div id="memotools"></div><div id="paper"></div></section>
 </div>
 
 <div class="panel" id="tune">
@@ -369,13 +433,14 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
   <div class="row">본문 글꼴<select class="fsel" data-f="font"></select></div>
   <hr>
   <div class="row">줄 간격<input type="range" min="1.3" max="2.1" step="0.05" data-s="lh"><output id="o-lh"></output></div>
+  <div class="row">참고 카드 간격<input type="range" min="0" max="1" step="0.05" data-s="scgap"><output id="o-scgap"></output></div>
   <div class="row">들여쓰기 폭<input type="range" min="0.8" max="3" step="0.1" data-s="ind"><output id="o-ind"></output></div>
   <div class="row">여백<input type="range" min="10" max="30" step="1" data-s="margin"><output id="o-margin"></output></div>
   <div class="row">사업 번호<div class="seg" data-k="num"><button data-v="1.">1.</button><button data-v="가.">가.</button><button data-v="01">01</button><button data-v="none">없음</button></div></div>
 </div>
 <div id="tip"></div>
 
-<script src="data/src.js?v=202612150929"></script>
-<script src="app.js?v=202612150929"></script>
+<script src="data/src.js?v=202612171855"></script>
+<script src="app.js?v=202612171855"></script>
 </body>
 </html>

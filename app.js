@@ -7,9 +7,9 @@ const FONTS=[['Apple SD 산돌고딕 Neo',"'Apple SD Gothic Neo',sans-serif"],['
 const KEY='ilmok-v1';
 const S=Object.assign({task:SRC.tasks[0].code,pen:'방안',hls:[],mine:[],seq:1,view:'list',
   matLinks:{},U:{},D:{},pendImg:[],
-  theme:'auto',layout:'B',paperMode:'page',mark:'fill',sug:'on',memo:false,memoSet:true,masks:{},maskRoles:{},mstat:{},font:FONTS[0][1],fontV:0,h1size:13.5,h3size:11,h1font:'',h3font:'',size:10.5,lh:1.65,ind:1.6,margin:18,num:'1.'},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
+  theme:'auto',layout:'B',paperMode:'page',mark:'fill',sug:'on',memo:false,memoSet:true,masks:{},maskRoles:{},mstat:{},font:FONTS[0][1],fontV:0,h1size:13.5,h3size:11,h1font:'',h3font:'',size:10.5,lh:1.65,scgap:.3,ind:1.6,margin:18,num:'1.'},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
 if(S.fontV<2){S.font=FONTS[0][1];S.fontV=2} // 12/14 기본 글꼴 = Apple SD 산돌고딕 Neo
-function save(){stamp(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}; syncDirty()}
+function save(typing){trackUndo(typing); stamp(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}; syncDirty()}
 const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // 원문 마디 색인: 글자·종류·쪽·속한 묶음(정리판 자리)·순서
@@ -75,7 +75,7 @@ function renderToc(){
 $('#toc').onclick=e=>{
   const d=e.target.closest('[data-d]'), m=e.target.closest('[data-m]');
   if(d||m){const k=d?'d'+d.dataset.d:'m'+m.dataset.m; TOCOPEN.has(k)?TOCOPEN.delete(k):TOCOPEN.add(k); saveToc(); renderToc(); return}
-  const a=e.target.closest('a');if(!a)return;S.task=a.dataset.c;S.at=null;SRCWIN=null;save();$('#toc').classList.remove('open');renderAll();$('#src').scrollTop=0;$('#matpop')?.remove()};
+  const a=e.target.closest('a');if(!a)return;$('#toc').classList.remove('open');$('#matpop')?.remove();jumpTo(a.dataset.c)};
 $('#tocBtn').onclick=()=>$('#toc').classList.toggle('open');
 
 // ── 원문 ──
@@ -88,29 +88,64 @@ function segs(id){
   return out;
 }
 const ln=(id,cls,pre='',post='')=>{const n=NODE[id];return `<div class="ln ${cls}" data-node="${id}" data-sug="${SUG[n.kind]}" style="--sugc:var(--d-${SUG[n.kind]})"><span class="gut"></span><span class="tx">${pre}${n.kind==='term'?`<span class="tl">${esc(n.term)}</span>`:''}<span class="seg-wrap">${segs(id)}</span>${post}</span></div>`};
-// 주요업무 원문은 세부과제를 이어 붙인 한 줄기: 끝까지 내리면 다음, 위로 올리면 이전 세부과제가 붙고,
-// 화면 위쪽을 지나는 세부과제로 정리판·목차·자료 탭이 따라 바뀜(12/15)
-let SRCWIN=null, srcRAF=0;
+// 주요업무 원문과 정리판은 같은 세부과제 줄기(WIN)를 나눠 씀: 어느 쪽이든 끝까지 내리면 다음, 위로 올리면 이전 세부과제가 양쪽에 같이 붙음.
+// 손으로 넘기는 쪽(DRIVER) 화면 위쪽을 지나는 세부과제로 S.task가 바뀌면 목차·자료 탭이 따라 바뀌고, 다른 쪽도 그 세부과제 머리로 넘어감
+// (12/15 원문 이어 보기, 12/17 정리판도 이어 보기 + 두 칸 같이 넘기기). 손으로 넘기는 쪽만 S.task를 바꿔서 두 칸이 서로 끌어당기지 않음
+let WIN=null, DRIVER=null;
 const taskIdx=c=>SRC.tasks.findIndex(t=>t.code===c);
+const taskOf=c=>SRC.tasks[taskIdx(c)];
 const secWrap=t=>`<section class="sec" data-t="${t.code}">${secHTML(t)}</section>`;
+const srcEnd=()=>taskIdx(WIN.at(-1))===SRC.tasks.length-1?'<div class="srcend">끝</div>':'';
+const ensureWin=()=>{if(!WIN||!WIN.includes(S.task)) WIN=[S.task]};
 function renderSrc(){
-  if(!SRCWIN||!SRCWIN.includes(S.task)) SRCWIN=[S.task];
-  const el=$('#src'), st=el.scrollTop;
-  el.innerHTML=SRCWIN.map(c=>secWrap(SRC.tasks[taskIdx(c)])).join('')+(taskIdx(SRCWIN.at(-1))===SRC.tasks.length-1?'<div class="srcend">끝</div>':'');
+  ensureWin(); const el=$('#src'), st=el.scrollTop;
+  el.innerHTML=WIN.map(c=>secWrap(taskOf(c))).join('')+srcEnd();
   el.scrollTop=st;
 }
-function onSrcScroll(){
-  const el=$('#src'); if(el.hidden||!SRCWIN) return;
-  if(el.scrollTop+el.clientHeight>el.scrollHeight-600){ const i=taskIdx(SRCWIN.at(-1));
-    if(i<SRC.tasks.length-1){ const t=SRC.tasks[i+1]; SRCWIN.push(t.code); el.insertAdjacentHTML('beforeend',secWrap(t)); if(i+1===SRC.tasks.length-1) el.insertAdjacentHTML('beforeend','<div class="srcend">끝</div>') } }
-  if(el.scrollTop<200){ const i=taskIdx(SRCWIN[0]);
-    if(i>0){ const t=SRC.tasks[i-1], h0=el.scrollHeight; SRCWIN.unshift(t.code); el.insertAdjacentHTML('afterbegin',secWrap(t)); el.scrollTop+=el.scrollHeight-h0 } }
-  const line=el.getBoundingClientRect().top+80; let cur=null;
-  for(const sec of el.querySelectorAll('.sec')){ if(sec.getBoundingClientRect().top<=line) cur=sec.dataset.t; else break }
-  if(cur&&cur!==S.task){ S.task=cur; S.at=null; try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
-    renderPaper(); renderToc(); renderTabs(); $('#matpop')?.remove() }
+const PANES={src:{el:()=>$('#src'),sel:'.sec'},paper:{el:()=>$('#desk'),sel:'#paper>.paper'}};
+// 줄기 늘리기: dir 1=다음 세부과제를 끝에, -1=이전 것을 앞에. 앞에 붙일 땐 두 칸 다 보던 자리 그대로(붙은 높이만큼 내림)
+function growWin(dir){
+  if(!WIN||!T) return false; const i=dir>0?taskIdx(WIN.at(-1))+1:taskIdx(WIN[0])-1; if(i<0||i>=SRC.tasks.length) return false;
+  const t=SRC.tasks[i], s=$('#src'), d=$('#desk'), hs=s.scrollHeight, hd=d.scrollHeight;
+  if(dir>0){ WIN.push(t.code); s.querySelector('.srcend')?.remove(); s.insertAdjacentHTML('beforeend',secWrap(t)+srcEnd()) }
+  else { WIN.unshift(t.code); s.insertAdjacentHTML('afterbegin',secWrap(t)) }
+  mergeT(t); $('#paper').insertAdjacentHTML(dir>0?'beforeend':'afterbegin',sheetHTML(t)); hydrateImgs(); // 정리판은 통째로 다시 안 그림(쓰는 중인 줄 커서 지킴)
+  if(dir<0){ s.scrollTop+=s.scrollHeight-hs; d.scrollTop+=d.scrollHeight-hd }
+  return true;
 }
-$('#src').addEventListener('scroll',()=>{ if(!srcRAF) srcRAF=requestAnimationFrame(()=>{srcRAF=0; onSrcScroll()}) });
+function onPaneScroll(name){
+  const P=PANES[name], el=P.el(); if(el.hidden||!WIN) return;
+  if(el.scrollTop+el.clientHeight>el.scrollHeight-600) growWin(1);
+  if(el.scrollTop<200) growWin(-1);
+  if(DRIVER!==name) return;
+  const line=el.getBoundingClientRect().top+(name==='paper'?Math.min(300,el.clientHeight*.35):80); let cur=null; // 정리판은 A4 빈 자리가 길어 화면 1/3쯤에서 넘어감
+  for(const sec of el.querySelectorAll(P.sel)){ if(sec.getBoundingClientRect().top<=line) cur=sec.dataset.t; else break }
+  if(cur&&cur!==S.task) setTask(cur,name);
+}
+// 그 세부과제 머리를 칸 맨 위로
+function alignPane(name,code){
+  const P=PANES[name], el=P.el(); if(el.hidden) return; const s=el.querySelector(`${P.sel}[data-t="${code}"]`); if(!s) return;
+  el.scrollTop+=s.getBoundingClientRect().top-el.getBoundingClientRect().top-(name==='paper'?16:0);
+}
+// 지금 세부과제 바꾸기(줄기 안에서). from = 손으로 넘긴 쪽 → 다른 쪽을 맞춤
+function setTask(code,from){
+  if(code===S.task) return; S.task=code; S.at=null; try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
+  document.querySelectorAll('#paper>.paper').forEach(p=>p.classList.toggle('cur',p.dataset.t===code));
+  renderAt(); renderMemoTools(); renderToc(); renderTabs(); $('#matpop')?.remove(); sceneTaskChanged();
+  if(from) alignPane(from==='src'?'paper':'src',code);
+}
+// 목차에서 고르기·처음 열기: 그 세부과제부터 새 줄기(앞에 하나, 뒤로는 정리판이 찰 만큼)
+function jumpTo(code){
+  S.task=code; S.at=null; WIN=null; try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
+  renderAll(); sceneTaskChanged(); const d=$('#desk'); $('#src').scrollTop=0; d.scrollTop=0;
+  growWin(-1); for(let n=0;n<8&&d.scrollHeight<=d.clientHeight+600;n++) if(!growWin(1)) break;
+  alignPane('src',code); alignPane('paper',code);
+}
+for(const name of ['src','paper']){ const el=PANES[name].el(); let raf=0;
+  el.addEventListener('scroll',()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0; onPaneScroll(name)}) });
+  for(const ev of ['wheel','touchstart','pointerdown','keydown','pointerenter','pointermove']) el.addEventListener(ev,()=>{DRIVER=name},{passive:true,capture:true});
+  el.addEventListener('wheel',e=>{ if(e.deltaY<0&&el.scrollTop<=0) growWin(-1) },{passive:true}); // 맨 위에서 더 올리면 이전 세부과제
+}
 function secHTML(t){
   let h=ln(t.code,'ttl',`<span class="no">${t.code}</span>`)+`<div class="meta"><span>p.${t.page}</span>${t.pledge.length?`<span class="chip">공약 ${t.pledge.join(', ')}</span>`:''}${t.dept.length?`<span class="chip">${esc(t.dept[0])}${t.dept.length>1?` 외 ${t.dept.length-1}`:''}</span>`:''}</div>`;
   h+=`<h2>목표</h2>`+t.aim.map(a=>ln(a.id,'aim')).join('');
@@ -154,7 +189,8 @@ function insertAfter(x,tgt){ // tgt와 같은 높이, tgt(와 그 밑줄들) 바
   x.pos=posBetween(tgt.pos??0,sib[i+1]?.pos);
 }
 function place(h){
-  const tgt=S.at&&findE(S.at);
+  let tgt=S.at&&findE(S.at);
+  if(tgt&&N(groupOfX(tgt)).task!==N(h.node).task) tgt=null; // 넣을 자리가 다른 세부과제 줄이면 무시(이어 붙은 칸에서 칠할 때)
   if(tgt&&tgt.role==='방안'){ // 방안을 눌러 두면: 그 방안 안 맨 끝에 담고, 자리는 그 방안에 그대로(계속 칠하면 차례로 담김)
     h.par=keyOf(tgt); h.grp=groupOfX(tgt); h.pos=(kidsOf(keyOf(tgt)).filter(y=>y!==h).at(-1)?.pos??0)+1; return}
   if(tgt){insertAfter(h,tgt); S.at=keyOf(h); return}
@@ -248,7 +284,7 @@ function clampToSrc(sel,e){
 }
 $('#src').addEventListener('dragstart',e=>e.preventDefault()); // 선택한 글자를 끌어 옮기는 기본 동작 막기
 function done(h){ // 다른 세부과제(이어 붙은 칸)에서 칠했으면 정리판도 그 세부과제로
-  if(h){const tk=N(h.node).task; if(tk&&tk!==S.task){S.task=tk; S.at=null; renderToc(); renderTabs()}}
+  if(h){const tk=N(h.node).task; if(tk&&tk!==S.task) setTask(tk,null)}
   save();renderSrc();renderPaper();renderDocMarks();if(h)flashEntry(h.id)}
 function flashEntry(id){const k=String(id)[0]==='h'||String(id)[0]==='m'?String(id):'h'+id; const el=document.querySelector(`.en[data-id="${k}"]`)||document.querySelector(`#paper [data-hid="${k}"]`);if(!el)return;el.scrollIntoView({block:'nearest',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 
@@ -268,10 +304,17 @@ function tree(t){
 const numOf=i=>S.num==='none'?'':S.num==='1.'?`${i+1}. `:S.num==='가.'?`${'가나다라마바사아자차카타파하'[i]}. `:String(i+1).padStart(2,'0')+' ';
 const short=s=>s.length>12?s.slice(0,12)+'…':s;
 let T=null;
+// 정리판 = 줄기(WIN)의 세부과제마다 종이 한 장(.paper[data-t]). T는 줄기 전체의 줄 색인
+function mergeT(t){const r=tree(t); Object.assign(T.E,r.E); Object.assign(T.out,r.out)}
 function renderPaper(){
-  const t=task(), P=$('#paper'); document.body.classList.toggle('cardv',S.view==='card');
-  T=tree(t); const {E,out}=T;
-  if(S.at&&!E[S.at]) S.at=null;
+  ensureWin(); document.body.classList.toggle('cardv',S.view==='card');
+  T={E:{},out:{}}; WIN.forEach(c=>mergeT(taskOf(c)));
+  if(S.at&&!T.E[S.at]) S.at=null;
+  $('#paper').innerHTML=WIN.map(c=>sheetHTML(taskOf(c))).join('');
+  renderAt(); renderMemoTools(); hydrateImgs();
+}
+function sheetHTML(t){
+  const {E,out}=T;
   const sb=g=>`<button class="sortbtn" data-g="${g}">역할 순서로 정리</button>`;
   let h=`<h1>${t.code} ${esc(t.title)}</h1><div class="sub1">p.${t.page}${out[t.code].length>1?sb(t.code):''}</div>`;
   const all=groupsOf(t).flatMap(g=>out[g]);
@@ -279,7 +322,7 @@ function renderPaper(){
     const ROWS=[['배경','배경','배경'],['정의','정의','정의'],['구체','구체적 방안','방안'],['교실','교실 활용','교실'],['경험','경험','경험'],['효과','효과','효과']];
     const desc=rk=>{const o=[];const go=k=>kidsOf(k).forEach(c=>{const ck=keyOf(c),e=E[ck];if(!e)return;o.push({row:e.role==='방안'?'구체':e.role,text:e.text,mine:e.mine,key:ck,pre:e.par!==rk?short(E[e.par]?.text||''):''});go(ck)});go(rk);return o};
     const card=(head,list)=>{const rows=ROWS.map(([r,label,c])=>{const es=list.filter(x=>x.row===r);if(!es.length)return '';
-      return `<tr style="--rc:var(--c-${c});--rd:var(--d-${c})"><th>${label}</th><td>${es.map(x=>`<div class="${x.mine?'mine':''}" data-hid="${x.key}">${x.pre?`<span class="pp">${esc(x.pre)} ▸</span> `:''}<span class="et">${entBody(E[x.key])}</span></div>`).join('')}</td></tr>`}).join('');
+      return `<tr style="--rc:var(--c-${c});--rd:var(--d-${c})"><th>${label}</th><td>${es.map(x=>`<div class="${x.mine?'mine':''} ${isScn(E[x.key])?'scn':''}" data-hid="${x.key}">${x.pre?`<span class="pp">${esc(x.pre)} ▸</span> `:''}<span class="et">${entBody(E[x.key])}</span></div>`).join('')}</td></tr>`}).join('');
       return `<div class="bcard">${head}${rows?`<table class="card">${rows}</table>`:''}</div>`};
     if(!all.length) h+=`<div class="empty">칠한 것 없음</div>`;
     let bi=0;
@@ -292,18 +335,19 @@ function renderPaper(){
       bans.forEach(b=>h+=card(`<div class="bh ${b.mine?'mine':''}" data-hid="${b.key}" style="--rc:var(--c-방안);--rd:var(--d-방안)"><span class="tg">방안</span><span class="et">${entBody(b)}</span></div>`,desc(b.key)));
       h+=`</div>`;
     }
-    P.innerHTML=h; renderAt(); renderMemoTools(); hydrateImgs(); return;
+    return sheetWrap(t,h,all.length);
   }
   if(!all.length) h+=`<div class="empty">칠한 것 없음</div>`;
   let bi=0;
   for(const g of groupsOf(t)){
     const es=out[g]; const isBiz=g!==t.code;
     if(isBiz){ if(!es.length){continue} h+=`<h3>${numOf(bi++)}${esc(NODE[g].title)}${es.length>1?sb(g):''}</h3>`; }
-    h+=`<div class="grp" data-g="${g}">`+es.map(e=>`<div class="en ${e.mine?'mine':''} ${e.edited?'edited':''} ${S.at===e.key?'at':''}" data-id="${e.key}" style="--lv:${e.depth};--rc:var(--c-${e.role});--rd:var(--d-${e.role})"><span class="grip" title="끌어서 옮기기"></span><span class="tag">${FULL[e.role]}</span><span class="et" ${S.memo||isImg(e)?'':'contenteditable="true" spellcheck="false"'}>${entBody(e)}</span><button class="xx" title="삭제">×</button></div>`).join('')+
+    h+=`<div class="grp" data-g="${g}">`+es.map(e=>`<div class="en ${e.mine?'mine':''} ${e.edited?'edited':''} ${isScn(e)?'scn':''} ${S.at===e.key?'at':''}" data-id="${e.key}" style="--lv:${e.depth};--rc:var(--c-${e.role});--rd:var(--d-${e.role})"><span class="grip" title="끌어서 옮기기"></span><span class="tag">${FULL[e.role]}</span><span class="et" ${S.memo||isImg(e)||isScn(e)?'':'contenteditable="true" spellcheck="false"'}>${entBody(e)}</span><button class="xx" title="삭제">×</button></div>`).join('')+
       (es.length?`<button class="add" data-g="${g}">+ 쓰기</button>`:'')+`</div>`;
   }
-  P.innerHTML=h; renderAt(); renderMemoTools(); hydrateImgs();
+  return sheetWrap(t,h,all.length);
 }
+const sheetWrap=(t,h,n)=>`<div class="paper${t.code===S.task?' cur':''}${n?'':' void'}" data-t="${t.code}">${h}</div>`;
 // 넣을 자리 표시(줄 밑 막대 + 화면 아래 알림)
 function renderAt(){
   document.querySelectorAll('#paper .en.at').forEach(x=>x.classList.remove('at'));
@@ -315,10 +359,12 @@ function renderAt(){
   b.innerHTML=`<span>넣을 자리</span><b>${esc(short(e.text||' '))}</b><span>${e.role==='방안'?'안':'밑'}</span><button title="풀기 Esc">×</button>`;
   b.querySelector('button').onclick=()=>{S.at=null;save();renderAt()};
 }
-$('#paper').addEventListener('focusin',e=>{const en=e.target.closest('.en'); if(!en)return; S.at=en.dataset.id; save(); renderAt()});
+$('#paper').addEventListener('focusin',e=>{const en=e.target.closest('.en'); if(!en)return;
+  const sh=en.closest('.paper'); if(sh&&sh.dataset.t!==S.task) setTask(sh.dataset.t,'paper'); // 다른 세부과제 종이의 줄을 누르면 원문도 그리로
+  S.at=en.dataset.id; save(); renderAt()});
 $('#paper').addEventListener('input',e=>{
   const en=e.target.closest('.en'); if(!en)return; const o=findE(en.dataset.id), v=e.target.innerText.replace(/\n/g,' ');
-  if(en.dataset.id[0]==='h'){o.edit=v===o.text?null:v; en.classList.toggle('edited',o.edit!=null)} else o.text=v; save();
+  if(en.dataset.id[0]==='h'){o.edit=v===o.text?null:v; en.classList.toggle('edited',o.edit!=null)} else o.text=v; save(true);
 });
 // 지우면 그 밑의 줄들은 지운 줄 자리로 한 칸 올라감
 function removeE(key){
@@ -345,7 +391,7 @@ $('#paper').addEventListener('keydown',e=>{
 },true);
 $('#paper').addEventListener('compositionend',()=>{if(!pendingKey)return; const k=pendingKey; pendingKey=null; setTimeout(()=>paperKey({...k,preventDefault(){}}),0)});
 function paperKey(e){
-  const en=e.target.closest&&e.target.closest('.en'); if(!en)return; const key=en.dataset.id, o=findE(key), t=task(); if(!o)return;
+  const en=e.target.closest&&e.target.closest('.en'); if(!en)return; const key=en.dataset.id, o=findE(key); if(!o)return; const t=taskOf(N(groupOfX(o)).task)||task();
   const redo=()=>{save(); renderPaper(); focusE(key); flashEntry(key)};
   if(e.key==='Enter'){e.preventDefault(); newMineAfter(o,o.role);}
   else if(e.key==='Tab'&&!e.shiftKey){e.preventDefault(); const sb=sibsOf(o), i=sb.indexOf(o); if(i>0){const p=sb[i-1]; o.par=keyOf(p); o.grp=groupOfX(p); o.pos=(kidsOf(keyOf(p)).filter(y=>y!==o).at(-1)?.pos??0)+1; redo()}}
@@ -365,6 +411,7 @@ function openRoleMenu(tag){
   m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,R.left))+'px'; m.style.top=(R.bottom+4+m.offsetHeight>innerHeight-8?Math.max(8,R.top-4-m.offsetHeight):R.bottom+4)+'px';
   m.onclick=ev=>{const b=ev.target.closest('button'); if(!b)return;
     if(b.dataset.r){o.role=b.dataset.r; save(); renderPaper(); renderSrc(); flashEntry(key)}
+    else if(o.ext&&o.ext.kind==='scene') showScene(o.ext.c);
     else if(o.ext) openDoc(o.ext.m,o.ext.p,'h'+o.id);
     else {TABS.cur='src';saveTabs();showCur(); const l=document.querySelector(`#src .ln[data-node="${o.node}"]`); if(l){l.scrollIntoView({block:'center',behavior:'smooth'});l.classList.remove('flash');void l.offsetWidth;l.classList.add('flash')}}
     closeRoleMenu()};
@@ -394,7 +441,7 @@ addEventListener('pointermove',e=>{
   if(prev&&prev.e.grp!==grp)prev=null; if(next&&next.e.grp!==grp)next=null;
   const maxD=prev?prev.e.depth+1:0, minD=next?Math.min(next.e.depth,maxD):0;
   const want=D.me.depth+Math.round((e.clientX-D.x0)/D.ind), d=Math.max(minD,Math.min(maxD,want));
-  const y=prev?prev.R.bottom+1:(next?next.R.top-3:0), right=document.querySelector('#paper').getBoundingClientRect().right-20;
+  const y=prev?prev.R.bottom+1:(next?next.R.top-3:0), right=((prev||next)?.el.closest('.paper')||document.querySelector('#paper>.paper')).getBoundingClientRect().right-20;
   Object.assign(D.line.style,{top:y+'px',left:(D.base+d*D.ind)+'px',width:Math.max(40,right-(D.base+d*D.ind))+'px'});
   D.drop={prev:prev&&prev.e,grp,d};
 });
@@ -470,7 +517,7 @@ function renderMemoTools(){
   const M=$('#memotools'); document.body.classList.toggle('memo',!!S.memo); document.body.classList.toggle('memoset',!!(S.memo&&S.memoSet));
   $('#memoBtn').classList.toggle('on',!!S.memo);
   if(!S.memo){M.innerHTML='';memoBar();return}
-  const all=[...document.querySelectorAll('#paper .mk')], st=all.map(x=>S.mstat[x.dataset.k+'|'+x.dataset.m]).filter(Boolean);
+  const all=[...document.querySelectorAll('#paper .paper.cur .mk')], st=all.map(x=>S.mstat[x.dataset.k+'|'+x.dataset.m]).filter(Boolean);
   const sum=k=>st.reduce((a,m)=>a+m[k],0);
   M.innerHTML=`<div class="seg"><button data-a="set" class="${S.memoSet?'on':''}">가림 정하기</button><button data-a="go" class="${S.memoSet?'':'on'}">외우기</button></div>
     <div class="rch">${ROLES.map(r=>`<button data-r="${r}" class="${S.maskRoles[r]?'on':''}" style="--pc:var(--c-${r});--pd:var(--d-${r})">${FULL[r]}</button>`).join('')}</div>
@@ -497,9 +544,9 @@ $('#paper').addEventListener('mouseleave',()=>tip.classList.remove('on'));
 $('#desk').addEventListener('scroll',()=>tip.classList.remove('on'));
 
 // ── 보기·판·스타일 ──
-$('#viewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;save();applyUI();renderPaper()};
-$('#tuneBtn').onclick=()=>{$('#tune').classList.toggle('open');$('#stylep').classList.remove('open')};
-$('#styleBtn').onclick=()=>{$('#stylep').classList.toggle('open');$('#tune').classList.remove('open')};
+$('#viewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;save();applyUI();renderPaper();alignPane('paper',S.task)};
+$('#tuneBtn').onclick=()=>{$('#tune').classList.toggle('open');$('#stylep').classList.remove('open');$('#printp')?.classList.remove('open')};
+$('#styleBtn').onclick=()=>{$('#stylep').classList.toggle('open');$('#tune').classList.remove('open');$('#printp')?.classList.remove('open')};
 document.querySelectorAll('.panel .seg').forEach(sg=>sg.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[sg.dataset.k]=b.dataset.v;save();applyUI();renderPaper()});
 document.querySelectorAll('input[data-s]').forEach(r=>r.oninput=()=>{S[r.dataset.s]=+r.value;save();applyUI()});
 function fillFonts(list){document.querySelectorAll('.fsel').forEach(sel=>{const k=sel.dataset.f; sel.innerHTML=(k==='font'?'':`<option value="">본문과 같게</option>`)+list.map(([n,f])=>`<option value="${esc(f)}" ${f===S[k]?'selected':''}>${esc(n)}</option>`).join('')})}
@@ -513,10 +560,7 @@ $('#localFonts').onclick=async()=>{
 $('#resetAll').onclick=()=>{if(!confirm('칠한 것과 쓴 줄을 모두 지울까요? 다른 기기에서도 지워집니다.'))return; S.hls=[];S.mine=[];S.masks={};S.mstat={};save();renderAll();renderDocMarks()};
 $('#pairBtn').onclick=()=>showPairQR();
 $('#logoutBtn').onclick=()=>{try{localStorage.removeItem(TOKEN_KEY)}catch(_){}; token=''; setSync(''); $('#tune').classList.remove('open'); showLogin()};
-$('#printBtn').onclick=()=>{
-  let st=$('#pgsize'); if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
-  st.textContent=`@media print{@page{size:A4 ${S.view==='card'?'landscape':'portrait'};margin:${S.margin}mm}}`; print();
-};
+$('#printBtn').onclick=()=>{renderPrintP(); $('#printp').classList.toggle('open'); $('#tune').classList.remove('open'); $('#stylep').classList.remove('open')};
 const darkMQ=matchMedia('(prefers-color-scheme: dark)'); darkMQ.addEventListener?.('change',()=>applyUI());
 function applyUI(){
   const dark=S.theme==='dark'||(S.theme!=='light'&&darkMQ.matches); document.documentElement.dataset.theme=dark?'dark':'light';
@@ -525,10 +569,10 @@ function applyUI(){
   document.body.classList.toggle('fill',S.mark==='fill');document.body.classList.toggle('half',S.mark==='half');
   document.body.classList.toggle('page',S.paperMode==='page');document.body.classList.toggle('flow',S.paperMode==='flow');
   document.body.classList.toggle('sug',S.sug==='on');
-  document.querySelectorAll('.panel .seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S[sg.dataset.k]===b.dataset.v)));
+  document.querySelectorAll('.panel .seg[data-k]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S[sg.dataset.k]===b.dataset.v)));
   $('#viewSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
-  const R=document.documentElement.style; R.setProperty('--doc-font',S.font); R.setProperty('--h1-font',S.h1font||'var(--doc-font)'); R.setProperty('--h3-font',S.h3font||'var(--doc-font)'); R.setProperty('--h1-size',S.h1size+'pt'); R.setProperty('--h3-size',S.h3size+'pt'); R.setProperty('--doc-size',S.size+'pt'); R.setProperty('--doc-lh',S.lh); R.setProperty('--ind',S.ind+'em'); R.setProperty('--margin',S.margin+'mm');
-  document.querySelectorAll('input[data-s]').forEach(r=>{r.value=S[r.dataset.s]; $('#o-'+r.dataset.s).textContent=['size','h1size','h3size'].includes(r.dataset.s)?S[r.dataset.s]+'pt':r.dataset.s==='margin'?S.margin+'mm':r.dataset.s==='ind'?S.ind+'em':S.lh});
+  const R=document.documentElement.style; R.setProperty('--doc-font',S.font); R.setProperty('--h1-font',S.h1font||'var(--doc-font)'); R.setProperty('--h3-font',S.h3font||'var(--doc-font)'); R.setProperty('--h1-size',S.h1size+'pt'); R.setProperty('--h3-size',S.h3size+'pt'); R.setProperty('--doc-size',S.size+'pt'); R.setProperty('--doc-lh',S.lh); R.setProperty('--scgap',S.scgap+'em'); R.setProperty('--ind',S.ind+'em'); R.setProperty('--margin',S.margin+'mm');
+  document.querySelectorAll('input[data-s]').forEach(r=>{r.value=S[r.dataset.s]; $('#o-'+r.dataset.s).textContent=['size','h1size','h3size'].includes(r.dataset.s)?S[r.dataset.s]+'pt':r.dataset.s==='margin'?S.margin+'mm':r.dataset.s==='ind'?S.ind+'em':r.dataset.s==='scgap'?S.scgap+'em':S.lh});
   fitZoom();
 }
 function fitZoom(){const d=$('#desk'); const w=S.view==='card'?1123:794; document.documentElement.style.setProperty('--z',Math.min(1,(d.clientWidth-40)/w).toFixed(3))}
@@ -569,7 +613,7 @@ async function putFileCache(path,blob){const c=await fcache(); if(c) try{await c
 function toast(t){let el=$('#toast'); if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)} el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
 
 // ═══════════════ 연동: 기록마다 바뀐 시각을 찍고(U, 지운 건 D), 두 기기 것을 기록 단위로 합침(나중 것이 이김) ═══════════════
-const SET_KEYS=['font','fontV','h1size','h3size','h1font','h3font','size','lh','ind','margin','num','layout','paperMode','mark','sug','maskRoles'];
+const SET_KEYS=['font','fontV','h1size','h3size','h1font','h3font','size','lh','scgap','ind','margin','num','layout','paperMode','mark','sug','maskRoles'];
 function recs(st){const r={}; (st.hls||[]).forEach(h=>r['h'+h.id]=h); (st.mine||[]).forEach(m=>r['m'+m.id]=m);
   for(const [k,v] of Object.entries(st.masks||{})) r['k:'+k]=v; for(const [k,v] of Object.entries(st.mstat||{})) r['s:'+k]=v;
   for(const [k,v] of Object.entries(st.matLinks||{})) r['l:'+k]=v; r._set=Object.fromEntries(SET_KEYS.map(k=>[k,st[k]])); return r}
@@ -594,13 +638,13 @@ function syncDirty(){ if(!token||!lastJ) return; dirty=true; setSync('저장 중
 const queue=f=>chain=chain.then(f).catch(e=>{console.warn(e); setSync(e.status===401?'토큰 확인':'연결 안 됨')});
 async function pull(){ if(!token) return; const f=await ghFile('state.json'); if(!f){remoteSha=null; if(!dirty) setSync('저장됨'); return}
   if(f.sha===remoteSha){ if(!dirty) setSync('저장됨'); return }
-  stamp(); const R=JSON.parse(f.text||'{}'); Object.assign(S,merge(S,R)); remoteSha=f.sha; lastJ=snapJ(S);
+  stamp(); const R=JSON.parse(f.text||'{}'); Object.assign(S,merge(S,R)); remoteSha=f.sha; lastJ=snapJ(S); resetUndo();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){} refreshAll(); if(!dirty) setSync('저장됨')}
 async function push(n=0){ if(!token) return; stamp(); await flushImgs();
   const body=JSON.stringify(Object.fromEntries(SYNC_FIELDS.map(k=>[k,S[k]])));
   try{const r=await ghPut('state.json',strB64(body),remoteSha,'정리 저장'); remoteSha=r.content.sha; dirty=false; setSync('저장됨')}
   catch(e){ if((e.status===409||e.status===422)&&n<3){ await pull(); return push(n+1) } throw e }}
-function refreshAll(){renderToc(); renderSrc(); renderPaper(); renderDocMarks(); applyUI(); renderTabs()}
+function refreshAll(){renderToc(); renderSrc(); renderPaper(); renderDocMarks(); applyUI(); renderTabs(); renderScenes()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&token)queue(pull)});
 setInterval(()=>{if(document.visibilityState==='visible'&&token&&!dirty)queue(pull)},60000);
 
@@ -652,7 +696,7 @@ async function startScan(){ const m=$('#login'), msg=m.querySelector('.lg-msg');
 function stopScan(){ if(SCAN){SCAN.st.getTracks().forEach(t=>t.stop()); SCAN=null} const m=$('#login'); if(m&&m.querySelector('.lg-cam')){m.querySelector('.lg-cam').hidden=true; m.querySelector('#qrBtn').hidden=false} }
 function startSync(){ setSync('받는 중');
   queue(async()=>{await pull(); if(!remoteSha&&(S.hls.length||S.mine.length)) await push()});
-  loadMatIndex().then(()=>{renderTabs(); if(TABS.cur!=='src') openDoc(TABS.cur)}).catch(()=>{}) }
+  loadMatIndex().then(()=>{renderTabs(); if(TABS.cur!=='src'&&TABS.cur!=='scene') openDoc(TABS.cur)}).catch(()=>{}); if(TABS.cur==='scene') renderScenes() }
 
 // ═══════════════ 원문 칸 탭: 주요업무(글자) · 원본 PDF · 관련 자료 ═══════════════
 let MAT=null;
@@ -666,13 +710,13 @@ function taskMats(t){ if(!MAT) return []; const L=S.matLinks[t.code]||{}, add=L.
 const TABS=(()=>{try{const v=JSON.parse(localStorage.getItem('ilmok-tabs')); if(v&&Array.isArray(v.list))return v}catch(_){} return {list:[],cur:'src'}})();
 const saveTabs=()=>{try{localStorage.setItem('ilmok-tabs',JSON.stringify(TABS))}catch(_){}};
 function renderTabs(){ const t=task(), n=taskMats(t).length;
-  $('#tabs').innerHTML=`<button data-t="src" class="${TABS.cur==='src'?'on':''}">주요업무</button><button data-t="raw" class="${TABS.cur==='raw'?'on':''}">원본</button>`+
+  $('#tabs').innerHTML=`<button data-t="src" class="${TABS.cur==='src'?'on':''}">주요업무</button><button data-t="raw" class="${TABS.cur==='raw'?'on':''}">원본</button>${SCENES_ON?`<button data-t="scene" class="${TABS.cur==='scene'?'on':''}">장면${SCN?' '+sceneList(t).length:''}</button>`:''}`+
     TABS.list.filter(i=>i!=='raw').map(i=>`<span class="tb ${TABS.cur===i?'on':''}"><button data-t="${esc(i)}" title="${esc(matName(i))}">${esc(short(matName(i)))}</button><button class="tx" data-x="${esc(i)}">×</button></span>`).join('')+
     `<button id="matBtn" class="mat">자료 ${MAT?n:''}</button>`}
-function showCur(){ const src=TABS.cur==='src'; $('#src').hidden=!src; $('#docv').hidden=src; if(src) closeDoc(); renderTabs() }
+function showCur(){ if(!SCENES_ON&&TABS.cur==='scene') TABS.cur='src'; const src=TABS.cur==='src', sc=TABS.cur==='scene'; $('#src').hidden=!src; $('#scenev').hidden=!sc; $('#docv').hidden=src||sc; if(src||sc) closeDoc(); if(src) alignPane('src',S.task); if(sc) renderScenes(); renderTabs() }
 $('#tabs').addEventListener('click',e=>{
   const x=e.target.closest('[data-x]'); if(x){const i=x.dataset.x; TABS.list=TABS.list.filter(y=>y!==i); if(TABS.cur===i)TABS.cur='src'; saveTabs(); showCur(); return}
-  const b=e.target.closest('[data-t]'); if(b){const v=b.dataset.t; if(v==='src'){TABS.cur='src';saveTabs();showCur()} else openDoc(v, v==='raw'?task().page:null); return}
+  const b=e.target.closest('[data-t]'); if(b){const v=b.dataset.t; if(v==='src'||v==='scene'){TABS.cur=v;saveTabs();showCur()} else openDoc(v, v==='raw'?task().page:null); return}
   if(e.target.closest('#matBtn')){const p=$('#matpop'); if(p) p.remove(); else {const q=document.createElement('div'); q.id='matpop'; $('#srcwrap').appendChild(q); renderMatPop()}}
 });
 function renderMatPop(q=''){ const p=$('#matpop'); if(!p) return; const t=task();
@@ -705,7 +749,7 @@ async function openDoc(id,page,flashKey){
   try{await loadMatIndex()}catch(e){toast('자료 목록을 못 받음'); return}
   const m=matOf(id); if(!m){toast('없는 자료'); return}
   if(id!=='raw'&&!TABS.list.includes(id)) TABS.list.push(id);
-  TABS.cur=id; saveTabs(); $('#src').hidden=true; $('#docv').hidden=false; renderTabs();
+  TABS.cur=id; saveTabs(); $('#src').hidden=true; $('#scenev').hidden=true; $('#docv').hidden=false; renderTabs();
   const mode=m.type==='pdf'?(DOC.modeFor[id]||'pdf'):'txt';
   if(DOC.id===id&&DOC.mode===mode){ if(page)goPage(page,flashKey); return }
   closeDoc(); DOC.id=id; DOC.mode=mode; const tk=++DOC.tok;
@@ -822,17 +866,131 @@ async function flushImgs(){ const c=await fcache(); if(!c) return;
 // 정리판의 그림 줄
 const IMGURL={};
 const isImg=e=>!!(e&&e.ref&&e.ref.ext&&e.ref.ext.kind==='img');
-function entBody(e){ if(isImg(e)) return `<img class="cap" data-img="${esc(e.ref.ext.img)}" alt="">`; return S.memo?maskedHTML(e.key,e.role,e.text):esc(e.text) }
+const isScn=e=>!!(e&&e.ref&&e.ref.ext&&e.ref.ext.kind==='scene');
+function entBody(e){ if(isImg(e)) return `<img class="cap" data-img="${esc(e.ref.ext.img)}" alt="">`; if(isScn(e)) return refCard(e); return S.memo?maskedHTML(e.key,e.role,e.text):esc(e.text) }
 async function hydrateImgs(){ for(const im of document.querySelectorAll('img[data-img]:not([src])')){ const p=im.dataset.img;
   try{ if(!IMGURL[p]) IMGURL[p]=URL.createObjectURL(new Blob([await fileBytes(p)],{type:'image/png'})); im.src=IMGURL[p] }catch(_){ im.alt='그림 못 받음' } } }
-function tipText(key,o){ if(key[0]==='m') return '내가 씀';
+function tipText(key,o){ if(key[0]==='m') return '내가 씀'; if(o.ext&&o.ext.kind==='scene') return `장면 카드 · ${short(o.ext.src)} ${o.ext.p}`+(o.edit!=null?' · 고침':'');
   const where=o.ext?`${short(matName(o.ext.m))} p.${o.ext.p}`:`p.${N(o.node).page}`;
   return where+(o.ext&&o.ext.kind==='img'?' · 캡처':` · ${o.edit!=null?'고침':'원문'}`)+(!o.ext&&o.grp&&o.grp!==N(o.node).grp?' · 옮김':'')+(parOf(o)?' · 소속 '+short(T.E[o.par]?.text||''):'') }
 
+// ═══════════════ 되돌리기(12/17): 칠·줄·가림·자료 목록. Ctrl+Z · Ctrl+Shift+Z(Ctrl+Y) · 위 막대 단추. 기기 안에서만, 다른 기기 기록이 들어오면 비움 ═══════════════
+const UNDO_KEYS=['hls','mine','masks','matLinks'];
+const usnap=()=>JSON.stringify(UNDO_KEYS.map(k=>S[k]));
+let UNDO=[], REDO=[], uLast=null, uT=0, uTyping=false, uQuiet=false;
+function trackUndo(typing){ if(uQuiet||uLast===null) return; const s=usnap(); if(s===uLast) return;
+  const now=Date.now(); if(!(typing&&uTyping&&now-uT<1500)){ UNDO.push(uLast); if(UNDO.length>100) UNDO.shift() } // 이어서 쓰는 글자는 한 번으로
+  uT=now; uTyping=!!typing; REDO=[]; uLast=s; undoBtns() }
+function undoStep(dir){ const from=dir<0?UNDO:REDO, to=dir<0?REDO:UNDO; if(!from.length) return;
+  to.push(usnap()); const s=from.pop(), v=JSON.parse(s); UNDO_KEYS.forEach((k,i)=>S[k]=v[i]); uLast=s; uTyping=false;
+  if(S.at&&!findE(S.at)) S.at=null; uQuiet=true; save(); uQuiet=false; refreshAll(); undoBtns() }
+function resetUndo(){ UNDO=[]; REDO=[]; uLast=usnap(); uTyping=false; undoBtns() }
+function undoBtns(){ $('#undoBtn').disabled=!UNDO.length; $('#redoBtn').disabled=!REDO.length }
+$('#undoBtn').onclick=()=>undoStep(-1); $('#redoBtn').onclick=()=>undoStep(1);
+addEventListener('keydown',e=>{ if(!(e.ctrlKey||e.metaKey)||e.altKey) return; const k=e.key.toLowerCase(); if(k!=='z'&&k!=='y') return;
+  if(e.target.closest?.('input,textarea,select')) return; e.preventDefault(); undoStep(k==='y'||e.shiftKey?1:-1) },true);
+
+// ═══════════════ 장면 탭(12/17): 학교 장면 카드(1mok-data/scenes.json)를 세부과제 공약 번호로 골라 추천만. 넣을지는 채영님이 '넣기'로 ═══════════════
+// 넣으면 정리판에 '참고 카드' 한 줄(장면 제목, 교실 활용). 누르면 그 자리에서 담임 순서·함께·넘김·이름·원문이 펼쳐짐(내용을 줄로 다 넣으면 길어져서, 12/17). 다시 누르면(넣음) 뺌
+const SCENES_ON=false; // 장면 탭·참고 카드 켜기 단추. 12/17 이것만 빼고 배포 → 켤 때: build_data_repo.py --push로 scenes.json 올리고 true로 바꿔 deploy.py
+let SCN=null, SCNP=null; const SCV={stage:'',star:false,q:'',open:new Set()};
+const STAR='<svg class="i" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+function loadScenes(){ if(SCN) return Promise.resolve(SCN); if(SCNP) return SCNP; if(!token){const e=new Error('토큰 없음');e.status=401;return Promise.reject(e)}
+  SCNP=ghFile('scenes.json').then(f=>{ if(!f){const e=new Error('없음');e.status=404;throw e} const J=JSON.parse(f.text); SCN={...J,byId:Object.fromEntries(J.cards.map(c=>[c.id,c]))}; return SCN}).finally(()=>{SCNP=null}); return SCNP }
+const sceneList=t=>SCN?SCN.cards.filter(c=>t.pledge.includes(c.task)):[];
+const sceneRows=c=>S.hls.filter(h=>h.ext&&h.ext.kind==='scene'&&h.ext.c===c.id&&h.node==='ext:'+S.task);
+function renderScenes(){
+  const V=$('#scenev'); if(!V||V.hidden) return; const t=task();
+  if(!SCN){ V.innerHTML=`<div class="mp-empty">${token?'장면 카드 받는 중':'깃허브 연결 필요'}</div>`;
+    if(token) loadScenes().then(()=>{renderTabs(); renderScenes()}).catch(e=>{V.innerHTML=`<div class="mp-empty">${e.status===404?'장면 카드 없음':'연결 안 됨'}</div>`}); return }
+  let bar=V.querySelector('.sv-bar');
+  if(!bar){ V.innerHTML='<div class="sv-bar"><input class="sv-q" placeholder="찾기"><div class="sv-chips"></div></div><div class="sv-list"></div>'; bar=V.querySelector('.sv-bar');
+    const qi=bar.querySelector('.sv-q'); qi.value=SCV.q; qi.oninput=()=>{SCV.q=qi.value; renderScenes()} } // 입력칸은 그대로 두고 목록만 다시 그림(한글 조합 안 깨지게)
+  const all=sceneList(t), q=SCV.q.trim(), cnt=st=>all.filter(c=>c.단계===st).length;
+  const list=all.filter(c=>(!SCV.stage||c.단계===SCV.stage)&&(!SCV.star||c.별)&&(!q||[c.장면,c.질문,c.넘김,...c.담임,...c.이름,...c.함께].join(' ').includes(q)))
+    .sort((a,b)=>(b.별?1:0)-(a.별?1:0)||SCN.stages.indexOf(a.단계)-SCN.stages.indexOf(b.단계));
+  bar.querySelector('.sv-chips').innerHTML=`<button data-st="" class="${SCV.stage?'':'on'}">전체 ${all.length}</button>`+SCN.stages.filter(cnt).map(st=>`<button data-st="${st}" class="${SCV.stage===st?'on':''}">${st} ${cnt(st)}</button>`).join('')+
+    (all.some(c=>c.별)?`<button data-star="1" class="${SCV.star?'on':''}">${STAR}${all.filter(c=>c.별).length}</button>`:'');
+  V.querySelector('.sv-list').innerHTML=!all.length?`<div class="mp-empty">${t.pledge.length?'이 공약 번호의 장면 카드 없음':'공약 번호 없는 세부과제'}</div>`:(list.map(sceneCard).join('')||'<div class="mp-empty">맞는 카드 없음</div>');
+}
+function sceneCard(c){ const inn=sceneRows(c).length>0, op=SCV.open.has(c.id);
+  return `<div class="sc ${inn?'in':''}" data-sc="${c.id}"><div class="sc-h"><span class="sc-st">${esc(c.단계)}</span><b>${esc(c.장면)}</b>${c.별?`<span class="sc-star" title="${esc(String(c.별))}">${STAR}</span>`:''}<button class="sc-add">${inn?'넣음':'넣기'}</button></div>`+
+    (op?`<div class="sc-b">${sceneBody(c)}</div>`:'')+'</div>' }
+const sceneBody=c=>`${c.질문?`<p class="sc-qq">${esc(c.질문)}</p>`:''}<ol>${c.담임.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${c.함께.length?`<p><i>함께</i>${esc(c.함께.join(' · '))}</p>`:''}${c.넘김?`<p><i>넘김</i>${esc(c.넘김)}</p>`:''}${c.이름.length?`<p class="sc-nm">${c.이름.map(x=>`<span>${esc(x)}</span>`).join('')}</p>`:''}<blockquote>${esc(c.원문)}</blockquote><p class="sc-src">${esc(c.src)} ${esc(c.쪽)}</p>`;
+// 정리판의 참고 카드: 접힌 꼴 = 카드 모양 + 단계 + 장면. 누르면 바로 밑에 펼침(펼친 것은 기기 안에서만, 인쇄엔 접힌 한 줄)
+const OPENSC=new Set();
+const CARDI='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h10"/></svg>';
+// 펼치면 클립 자체가 상자로 커짐(머리 = 접힌 줄 그대로, 그 밑에 내용). 따로 상자를 달면 시작선·폭이 안 맞아서(12/17)
+function refCard(e){ const op=OPENSC.has(e.key), c=SCN&&SCN.byId[e.ref.ext.c];
+  if(op&&!SCN) loadScenes().then(()=>renderPaper()).catch(()=>{});
+  return `<div class="refc ${op?'open':''}"><span class="rc-h">${CARDI}${e.ref.ext.st?`<span class="rc-st">${esc(e.ref.ext.st)}</span>`:''}<span class="rc-t">${esc(e.text)}</span><span class="rc-cv">›</span></span>`+
+    (op?`<div class="rc-b sc-b">${c?sceneBody(c):`<p class="sc-src">${SCN?'카드 없음':(token?'받는 중':'깃허브 연결 필요')}</p>`}</div>`:'')+'</div>' }
+$('#paper').addEventListener('click',e=>{ const rc=e.target.closest('.refc .rc-h'); if(!rc||S.memo) return; const k=rc.closest('[data-id]')?.dataset.id||rc.closest('[data-hid]')?.dataset.hid; if(!k) return;
+  OPENSC.has(k)?OPENSC.delete(k):OPENSC.add(k); const d=$('#desk'), st=d.scrollTop; renderPaper(); d.scrollTop=st });
+$('#scenev').addEventListener('click',e=>{
+  const st=e.target.closest('[data-st]'); if(st){SCV.stage=st.dataset.st; renderScenes(); return}
+  if(e.target.closest('[data-star]')){SCV.star=!SCV.star; renderScenes(); return}
+  const cd=e.target.closest('.sc'); if(!cd||!SCN) return; const c=SCN.byId[cd.dataset.sc]; if(!c) return;
+  if(e.target.closest('.sc-add')) return toggleScene(c);
+  if(e.target.closest('.sc-h')){ SCV.open.has(c.id)?SCV.open.delete(c.id):SCV.open.add(c.id); renderScenes() } });
+function toggleScene(c){
+  const ex=sceneRows(c);
+  if(ex.length){ const ks=new Set(ex.map(keyOf)); if(ks.has(S.at)) S.at=null; S.hls=S.hls.filter(h=>!ks.has(keyOf(h))); save(); renderPaper(); renderToc(); renderScenes(); return }
+  const head=addExt({kind:'scene',c:c.id,src:c.src,p:c.쪽,st:c.단계},c.장면,'교실');
+  save(); renderPaper(); renderToc(); renderScenes(); flashEntry(head.id) }
+function sceneTaskChanged(){ if(TABS.cur!=='scene') return; SCV.open.clear(); renderScenes(); const l=$('#scenev .sv-list'); if(l) l.scrollTop=0 }
+function showScene(id){ Object.assign(SCV,{stage:'',star:false,q:''}); SCV.open.add(id); const qi=$('#scenev .sv-q'); if(qi) qi.value='';
+  TABS.cur='scene'; saveTabs(); showCur();
+  const go=()=>{const el=document.querySelector(`#scenev .sc[data-sc="${id}"]`); if(el){el.scrollIntoView({block:'center'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash')}};
+  SCN?go():loadScenes().then(()=>{renderScenes(); go()}).catch(()=>{}) }
+
+// ═══════════════ 인쇄 범위(12/17, 기획 8번): 지금 세부과제 / 방향 하나 / 고르기 / 전체. 인쇄용 종이는 #printout에 따로 그려 화면 줄기와 상관없음 ═══════════════
+const PR=Object.assign({mode:'cur',dir:'',pick:[],skip:true,brk:true},(()=>{try{return JSON.parse(localStorage.getItem('ilmok-print'))||{}}catch(_){return {}}})());
+const savePR=()=>{try{localStorage.setItem('ilmok-print',JSON.stringify(PR))}catch(_){}};
+const dirOf=c=>SRC.tree.find(d=>d.mids.some(m=>m.tasks.includes(c)))||SRC.tree[0];
+const taskCnt=()=>{const n={}; allX().forEach(x=>{const c=(groupOfX(x)||'').split('.')[0]; if(c) n[c]=(n[c]||0)+1}); return n};
+function printTasks(){ const n=taskCnt(); let L;
+  if(PR.mode==='cur') return [S.task];
+  if(PR.mode==='dir') L=(SRC.tree.find(d=>d.no===PR.dir)||dirOf(S.task)).mids.flatMap(m=>m.tasks);
+  else if(PR.mode==='pick') L=SRC.tasks.map(t=>t.code).filter(c=>PR.pick.includes(c));
+  else L=SRC.tasks.map(t=>t.code);
+  return PR.skip?L.filter(c=>n[c]):L }
+function renderPrintP(){ let p=$('#printp'); if(!p){p=document.createElement('div'); p.id='printp'; p.className='panel'; document.body.appendChild(p)}
+  if(!PR.dir) PR.dir=dirOf(S.task).no; if(PR.mode==='pick'&&!PR.pick.length) PR.pick=[S.task];
+  const n=taskCnt(), L=printTasks(), sc=p.querySelector('.pr-pick')?.scrollTop||0;
+  p.innerHTML=`<h4>인쇄</h4>
+    <div class="row">범위<div class="seg">${[['cur','지금'],['dir','방향'],['pick','고르기'],['all','전체']].map(([v,l])=>`<button data-pm="${v}" class="${PR.mode===v?'on':''}">${l}</button>`).join('')}</div></div>
+    ${PR.mode==='dir'?`<div class="row">방향<select class="pr-dir">${SRC.tree.map(d=>`<option value="${d.no}" ${d.no===PR.dir?'selected':''}>${d.no} ${esc(d.name)}</option>`).join('')}</select></div>`:''}
+    ${PR.mode==='pick'?`<div class="pr-pick">${SRC.tree.map(d=>`<div class="pr-d">${d.no} ${esc(d.name)}</div>`+d.mids.flatMap(m=>m.tasks).map(c=>`<label><input type="checkbox" value="${c}" ${PR.pick.includes(c)?'checked':''}><b>${c}</b><span>${esc(taskOf(c).title)}</span>${n[c]?`<i>${n[c]}</i>`:''}</label>`).join('')).join('')}</div>`:''}
+    ${PR.mode!=='cur'?`<div class="row">칠한 것 없는 세부과제<div class="seg"><button data-skip="1" class="${PR.skip?'on':''}">빼기</button><button data-skip="0" class="${PR.skip?'':'on'}">넣기</button></div></div>
+    <div class="row">세부과제마다<div class="seg"><button data-brk="1" class="${PR.brk?'on':''}">새 쪽</button><button data-brk="0" class="${PR.brk?'':'on'}">이어서</button></div></div>`:''}
+    <div class="row"><span>${L.length}개 · ${S.view==='card'?'가로':'세로'} A4</span><button class="sm pri" id="prGo" ${L.length?'':'disabled'}>인쇄</button></div>`;
+  const pk=p.querySelector('.pr-pick'); if(pk) pk.scrollTop=sc }
+document.addEventListener('click',e=>{ const p=e.target.closest('#printp'); if(!p) return; const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.pm) PR.mode=b.dataset.pm; else if(b.dataset.skip) PR.skip=b.dataset.skip==='1'; else if(b.dataset.brk) PR.brk=b.dataset.brk==='1';
+  else if(b.id==='prGo'){ p.classList.remove('open'); doPrint(); return } else return;
+  savePR(); renderPrintP() });
+document.addEventListener('change',e=>{
+  if(e.target.matches('#printp .pr-dir')){PR.dir=e.target.value; savePR(); renderPrintP()}
+  else if(e.target.matches('#printp .pr-pick input')){const c=e.target.value; PR.pick=e.target.checked?[...new Set([...PR.pick,c])]:PR.pick.filter(x=>x!==c); savePR(); renderPrintP()} });
+function buildPrintout(L){ const keep=T; T={E:{},out:{}}; L.forEach(c=>mergeT(taskOf(c)));
+  let o=$('#printout'); if(!o){o=document.createElement('div'); o.id='printout'; document.body.appendChild(o)}
+  o.className=PR.mode!=='cur'&&!PR.brk?'':'brk'; o.innerHTML=L.map(c=>sheetHTML(taskOf(c))).join(''); T=keep;
+  o.querySelectorAll('img[data-img]').forEach(im=>{if(IMGURL[im.dataset.img]) im.src=IMGURL[im.dataset.img]});
+  let st=$('#pgsize'); if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
+  st.textContent=`@media print{@page{size:A4 ${S.view==='card'?'landscape':'portrait'};margin:${S.margin}mm}}`; return o }
+async function doPrint(){ const L=printTasks(); if(!L.length) return; const o=buildPrintout(L);
+  await hydrateImgs(); await Promise.all([...o.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+  PRINTING=true; print() } // 아이패드 사파리는 print()가 바로 돌아오기도 해서, 끝 표시는 afterprint에서
+let PRINTING=false;
+addEventListener('beforeprint',()=>{ if(!PRINTING) buildPrintout([S.task]) }); // 브라우저 인쇄(Ctrl+P)는 지금 세부과제 한 장
+addEventListener('afterprint',()=>{ PRINTING=false; const o=$('#printout'); if(o) o.innerHTML='' });
+
 // ═══════════════ 시작 ═══════════════
 new URLSearchParams(location.search).forEach((v,k)=>{if(k in S&&!['hls','mine','masks','mstat','matLinks','U','D'].includes(k))S[k]=isNaN(+v)?v:+v});
-lastJ=snapJ(S);
-renderAll(); showCur();
+if(!SCENES_ON) document.querySelector('input[data-s=scgap]')?.closest('.row')?.remove(); // 장면 끈 동안 간격 막대도 숨김
+lastJ=snapJ(S); uLast=usnap();
+jumpTo(S.task); showCur();
 const pairTk=tokenFromQR(location.hash); if(pairTk) history.replaceState(null,'',location.pathname+location.search);
 if(pairTk){ showLogin(); tryToken(pairTk) } else if(token) startSync(); else showLogin();
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('./sw.js').catch(()=>{});
