@@ -366,6 +366,45 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 .refc .rc-b{font-size:1em} /* 장면 탭 카드의 고정 px 크기를 끊고 머리 줄과 같은 크기로 */
 .refc .rc-b blockquote{font-size:.93em}.refc .rc-b .sc-nm span{font-size:.9em}.refc .rc-b p i{font-size:.9em}.refc .rc-b .sc-src{font-size:.86em}
 .refc .rc-b .sc-src{margin-top:4px}
+/* ── 폰(폭 700px 이하, body.phone은 app.js가 붙임): 정리판만 한 칸. 읽기 + 글 고치기, 칠하기 없음 ── */
+#edbar{display:none}
+@media screen{
+  body.phone .bar{gap:2px;padding:0 6px}
+  body.phone .bar .logo,body.phone #pens,body.phone #styleBtn,body.phone #printBtn{display:none}
+  body.phone .bar .tool{font-size:0;gap:0;width:38px;height:40px;padding:0;justify-content:center} /* 단추는 아이콘만 */
+  body.phone #viewSeg{margin-left:auto}
+  body.phone #viewSeg button{height:32px;padding:0 12px}
+  body.phone .app.B{grid-template-columns:minmax(0,1fr)}
+  body.phone #srcwrap{display:none}
+  body.phone .app.B .toc{width:min(300px,86vw)}
+  body.phone .app.B .toc a,body.phone .toc .td,body.phone .toc .tm{min-height:44px}
+  body.phone .desk{padding:10px 8px 140px}
+  body.phone.flow .paper{padding:18px 16px;border-radius:8px}
+  body.phone .paper{font-size:max(16px,calc(var(--doc-size) * 1.15))} /* 16px 아래면 아이폰이 글 쓸 때 화면을 확대함 */
+  body.phone .paper h1{font-size:calc(var(--h1-size) * 1.15)}
+  body.phone .paper h3{font-size:calc(var(--h3-size) * 1.15)}
+  body.phone .cards{grid-template-columns:1fr}
+  body.phone #pinbar,body.phone .en.at::after{display:none!important} /* 넣을 자리 = 원문 칠하기용 */
+  body.phone .en.at.in{outline:none}
+  body.phone .add{height:36px;opacity:.6}
+  body.phone .en .xx,body.phone .en .pin{display:none} /* 안 보여도 자리를 먹어 글이 일찍 꺾임. 지우기는 편집 막대에서 */
+  body.phone #rolemenu button{height:42px;font-size:15px}
+  body.phone #rolemenu hr,body.phone #rolemenu [data-src]{display:none}
+  /* 판 = 아래에서 올라오는 시트 */
+  body.phone .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:75vh;border-radius:16px 16px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom))}
+  body.phone .panel .row{min-height:40px;font-size:14px}
+  body.phone .panel .seg button{height:34px}
+  body.phone #tune .row:has([data-k=layout]),body.phone #tune .row:has([data-k=paperMode]),body.phone #tune .row:has([data-k=sug]),body.phone #tune .row:has([data-k=mark]),
+  body.phone #tune .row:has(#localFonts),body.phone #tune .row:has(#resetAll){display:none}
+  body.phone #tune hr{display:none}
+  body.phone #memobar{bottom:max(18px,env(safe-area-inset-bottom))}
+  /* 편집 막대: 자판 바로 위 */
+  body.phone #edbar{position:fixed;left:8px;right:8px;z-index:90;gap:2px;padding:4px;background:#2A2A2D;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  #edbar button{flex:1;height:44px;border-radius:8px;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:600}
+  #edbar button:active{background:rgba(255,255,255,.15)}
+  #edbar button[data-a=done]{flex:1.3;background:rgba(255,255,255,.12)}
+  #edbar svg.i{width:20px;height:20px}
+}
 @media print{
   @page{size:A4 portrait;margin:0}
   body{background:#fff;overflow:visible}
@@ -440,7 +479,7 @@ img.cap{display:block;max-width:100%;height:auto;border:1px solid var(--bd);bord
 </div>
 <div id="tip"></div>
 
-<script src="data/src.js?v=202612171855"></script>
-<script src="app.js?v=202612171855"></script>
+<script src="data/src.js?v=202612192331"></script>
+<script src="app.js?v=202612192331"></script>
 </body>
 </html>

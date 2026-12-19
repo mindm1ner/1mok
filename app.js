@@ -562,12 +562,17 @@ $('#pairBtn').onclick=()=>showPairQR();
 $('#logoutBtn').onclick=()=>{try{localStorage.removeItem(TOKEN_KEY)}catch(_){}; token=''; setSync(''); $('#tune').classList.remove('open'); showLogin()};
 $('#printBtn').onclick=()=>{renderPrintP(); $('#printp').classList.toggle('open'); $('#tune').classList.remove('open'); $('#stylep').classList.remove('open')};
 const darkMQ=matchMedia('(prefers-color-scheme: dark)'); darkMQ.addEventListener?.('change',()=>applyUI());
+// 폰(폭 700px 이하, 12/19): 정리판만 읽고 고침. 원문 칠하기는 노트북·아이패드에서.
+// 배치·종이 설정(S.layout·paperMode)은 기기끼리 연동되므로 S는 안 바꾸고 화면에서만 '두 칸+서랍·흐름'으로 그림
+const phoneMQ=matchMedia('(max-width:700px)'); let PHONE=phoneMQ.matches;
+phoneMQ.addEventListener?.('change',()=>{PHONE=phoneMQ.matches; edbar(); applyUI(); renderPaper()});
 function applyUI(){
   const dark=S.theme==='dark'||(S.theme!=='light'&&darkMQ.matches); document.documentElement.dataset.theme=dark?'dark':'light';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#22211E':'#F7F6F2');
-  const app=$('#app'); app.className='app '+S.layout; document.body.classList.toggle('B-on',S.layout==='B');
+  const lay=PHONE?'B':S.layout, pm=PHONE?'flow':S.paperMode; document.body.classList.toggle('phone',PHONE);
+  const app=$('#app'); app.className='app '+lay; document.body.classList.toggle('B-on',lay==='B');
   document.body.classList.toggle('fill',S.mark==='fill');document.body.classList.toggle('half',S.mark==='half');
-  document.body.classList.toggle('page',S.paperMode==='page');document.body.classList.toggle('flow',S.paperMode==='flow');
+  document.body.classList.toggle('page',pm==='page');document.body.classList.toggle('flow',pm==='flow');
   document.body.classList.toggle('sug',S.sug==='on');
   document.querySelectorAll('.panel .seg[data-k]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S[sg.dataset.k]===b.dataset.v)));
   $('#viewSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
@@ -577,6 +582,38 @@ function applyUI(){
 }
 function fitZoom(){const d=$('#desk'); const w=S.view==='card'?1123:794; document.documentElement.style.setProperty('--z',Math.min(1,(d.clientWidth-40)/w).toFixed(3))}
 new ResizeObserver(fitZoom).observe($('#desk'));
+// 폰 편집 막대: 폰 자판엔 Tab·Ctrl이 없어 들여쓰기·순서 바꾸기를 단추로(키보드 단축키와 같은 paperKey를 부름). 자판 바로 위에 붙임
+let edKey=null;
+function edbar(){
+  let b=$('#edbar'); const on=PHONE&&!S.memo&&edKey&&document.activeElement?.closest?.('#paper .et');
+  if(!on){if(b)b.style.display='none';return}
+  if(!b){b=document.createElement('div');b.id='edbar';document.body.appendChild(b);
+    const I=d=>`<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+    b.innerHTML=[['out','내어쓰기',I('<path d="M20 6H11M20 12h-7M20 18H11"/><path d="M8 9l-3 3 3 3"/>')],
+      ['in','들여쓰기',I('<path d="M20 6H11M20 12h-7M20 18H11"/><path d="M4 9l3 3-3 3"/>')],
+      ['up','위로',I('<path d="M12 19V5M6 11l6-6 6 6"/>')],
+      ['down','아래로',I('<path d="M12 5v14M6 13l6 6 6-6"/>')],
+      ['add','줄 추가',I('<path d="M12 5v14M5 12h14"/>')],
+      ['del','지우기',I('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')],
+      ['done','완료','완료']].map(([a,t,h])=>`<button data-a="${a}" aria-label="${t}" title="${t}">${h}</button>`).join('');
+    b.addEventListener('pointerdown',ev=>ev.preventDefault()); // 누를 때 커서·자판이 안 내려가게
+    b.addEventListener('click',ev=>{const t=ev.target.closest('button'); if(!t||!edKey)return; const et=document.querySelector(`#paper .en[data-id="${edKey}"] .et`); if(!et)return;
+      const a=t.dataset.a, k=(key,x={})=>paperKey({key,target:et,shiftKey:false,ctrlKey:false,altKey:false,preventDefault(){},...x});
+      if(a==='in')k('Tab'); else if(a==='out')k('Tab',{shiftKey:true});
+      else if(a==='up')k('ArrowUp',{ctrlKey:true,shiftKey:true}); else if(a==='down')k('ArrowDown',{ctrlKey:true,shiftKey:true});
+      else if(a==='add')k('Enter'); else if(a==='del'){const key=edKey; edKey=null; removeE(key); edbar()} else if(a==='done')et.blur()});
+  }
+  b.style.display='flex'; placeEd();
+}
+function placeEd(){const b=$('#edbar'); if(!b||b.style.display==='none')return; const v=window.visualViewport; b.style.top=((v?v.offsetTop+v.height:innerHeight)-b.offsetHeight-8)+'px'}
+window.visualViewport?.addEventListener('resize',placeEd); window.visualViewport?.addEventListener('scroll',placeEd);
+$('#paper').addEventListener('focusin',e=>{const en=e.target.closest('.en'); if(!en||!e.target.closest('.et'))return; edKey=en.dataset.id; edbar()});
+$('#paper').addEventListener('focusout',()=>setTimeout(edbar,0));
+// 폰: 서랍(목차)·판 바깥을 누르면 닫힘
+document.addEventListener('pointerdown',e=>{if(!PHONE)return;
+  if(!e.target.closest('#toc,#tocBtn')) $('#toc').classList.remove('open');
+  if(!e.target.closest('.panel,#tuneBtn,#styleBtn,#printBtn')) document.querySelectorAll('.panel.open').forEach(p=>p.classList.remove('open'));
+},true);
 function renderAll(){renderPens();renderToc();renderSrc();renderPaper();applyUI();renderTabs()}
 // ═══════════════ 깃허브 연결: 토큰·읽기·쓰기 (비공개 저장소 mindm1ner/1mok-data) ═══════════════
 const REPO='mindm1ner/1mok-data', API='https://api.github.com', TOKEN_KEY='ilmok-token';
